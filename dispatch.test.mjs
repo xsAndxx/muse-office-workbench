@@ -51,6 +51,7 @@ test('自动 CSV 直接使用初稿，修改同号请求不回传旧结果',()=>
   const msg={...sample,agents:['desk'],format:'csv',draft:'内容\t状态\n计划\t已确认'}
   dispatch(o,[msg],tools)
   assert.match(artifact(o.jobs[0]).body,/计划,已确认/)
+  assert.equal(artifact(o.jobs[0]).name,'Muse-task-alpha.csv')
   assert.equal(dispatch(o,[{...msg,draft:'替换'}],tools).status,'blocked')
 })
 test('工具报错只返回受阻，不反复提交，未完成步骤不冒充成稿',async()=>{

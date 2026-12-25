@@ -99,7 +99,7 @@ async function load(){
 const how={
  muse:'请在 Muse 管理工作台说出需求。自动派单由本机接收，完成后原路汇报。本机直接发给 Muse 的任务仍需手动交接。',
  codex:'使用本机 Codex CLI 只读模式整理或复核内容。需登录，使用模型额度。',
- antigravity:'复制任务到 Antigravity 客户端，核对回复后粘贴回来继续协作。',
+ antigravity:'通过已登录的 Antigravity CLI 自动创作、设计或复核文本，使用账号额度。',
  model:'可连接 OpenAI 兼容接口。在服务环境中设置 OFFICE_ENDPOINT、OFFICE_MODEL 及可选 OFFICE_KEY，重启后生效。',
  desk:'无需模型。原文保存为 Markdown、制表符分列的 CSV 或日历事件。'
 }

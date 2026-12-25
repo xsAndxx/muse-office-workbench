@@ -25,7 +25,11 @@ test('两个执行方按顺序收到前一步产物，最终稿进入回执',asy
  assert.match(artifact(job).body,/校订完毕/)
 })
 test('待人工交接不冒充完成，校验任务号和步骤，拒绝重复',async()=>{
- const office=new Office([],()=>{},async()=>{throw Error('不应运行')})
+ const office=new Office([],()=>{},async(name,prompt)=>{
+   assert.equal(name,'antigravity')
+   assert.match(prompt,/校对/)
+   return '终稿'
+ })
  const job=office.add({...order,agents:['muse','antigravity','desk']})
  const reply={action:'reply',id:job.id,step:0,output:'校对'}
  assert.equal(job.status,'handoff')
@@ -33,8 +37,7 @@ test('待人工交接不冒充完成，校验任务号和步骤，拒绝重复',
  assert.throws(()=>office.action({...reply,id:'task-2'}),/找不到/)
  office.action(reply)
  assert.throws(()=>office.action(reply),/进度/)
- assert.equal(job.status,'handoff')
- office.action({...reply,step:1,output:'终稿'})
+ assert.equal(job.status,'running')
  await tick()
  assert.equal(job.report,'终稿')
 })

@@ -1,20 +1,27 @@
 # Muse · 管理工作台
 
-在 [Muse 管理工作台](https://muse.ai/library/artifacts/guan-li-gong-zuo-tai) 首屏的「跟 Muse 说」输入一句话。普通查询由 Muse 处理。需要写稿、整理表格或复核代码片段时，Muse 先整理要点，把当前要求和初稿交给本机 Codex，再由本地工具生成文件。成稿或受阻原因自动回到「Muse 汇报」、任务板和回执箱。
+在 [Muse 管理工作台](https://muse.ai/library/artifacts/guan-li-gong-zuo-tai) 首屏的「跟 Muse 说」输入一句话。普通查询由 Muse 处理。生成任务由 Muse 整理要点，再按需要选择 Codex、Antigravity 或两者协作。双 AI 按顺序工作，第二个 AI 收到原始任务和第一份结果，负责整合成稿。成稿或受阻原因自动回到「Muse 汇报」、任务板和回执箱。
 
-> 给工作台写一句不超过 18 字的欢迎语，导出 Markdown，完成后只汇报成稿。
+| 你可以这样说 | 分工 |
+|---|---|
+| 给工作台写一句不超过 18 字的欢迎语 | Muse 自动选择，创意文案优先 Antigravity，代码、逻辑和数据优先 Codex |
+| 只用 Codex 检查下面这段公式 | 限定一个 AI |
+| 让 AG 设计一组按钮文案，不用 Codex | AG 和反重力都指 Antigravity |
+| 先让 Antigravity 写三个标题，再由 Codex 核对字数 | 先创作再校验，最后只交一份 |
+| 先用 Codex 写出计算规则，再让 Antigravity 改成好懂的提示 | 先推导再润色 |
 
 无需指定 AI 或手动传递派单。打开「最新结果」中的「打开本机文件」即可下载。自动交付支持 Markdown 和 CSV。文件由本机服务按已保存的结果生成。
 
 ## Windows 启动
 
-1. 使用 Node.js 22 或更新版本、Windows PowerShell 5.1、Chrome 或 Edge。登录原 Muse 空间的所有者账号和 Codex CLI。可运行 `codex login status` 核对登录。随 Codex 桌面应用安装的 CLI 也会尝试自动检测。
-2. 初次部署时，在仓库根目录创建 `.data` 文件夹，确认愿意自动将当前派单及初稿交给本机 Codex 处理并使用账号额度后，在该目录新建 UTF-8 文件 `auto.json`，内容为 `{"tools":["codex","desk"]}`。仅启用文件工具可改为 `{"tools":["desk"]}`。修改后重启本机服务。此配置无需上传。
+1. 使用 Node.js 22 或更新版本、Windows PowerShell 5.1、Chrome 或 Edge。登录原 Muse 空间的所有者账号和要启用的客户端。可运行 `codex login status` 核对 Codex 登录。首次使用 Antigravity 时运行 `agy login` 登录。程序会查找 Codex 桌面应用自带的 CLI、用户目录下的 `.gemini/bin/agy.exe` 和 PATH 中的可执行文件。
+2. 初次部署时，在仓库根目录创建 `.data` 文件夹。在该目录新建 UTF-8 文件 `auto.json`，内容为 `{"tools":["codex","antigravity","desk"]}`。仅启用 Codex 和文件可改为 `{"tools":["codex","desk"]}`。仅启用文件可改为 `{"tools":["desk"]}`。修改后重启本机服务。此配置无需上传。
 3. 双击 `workbench.cmd`。它打开原管理工作台并启动调度程序。首次运行会安装锁定版本的 Three.js。保持工作台与服务窗口打开，可以最小化。无需 Windows 登录自启。关闭服务窗口可停用自动调度，关闭工作台窗口后服务仍会等待重新连接。
 4. 在原工作台首屏下达任务即可。选择「手动备用」会改走手动交接。普通 Muse 聊天、其他空间和本机协作台的输入框不属于此自动入口。
 
 ## 状态与恢复
 
+- 自动派单会向所选 AI 服务提交本次要求和必要的初稿或前一步结果，使用对应账号的额度。双 AI 通常各调用一次。各客户端可按自身设置留存记录。请避免在任务中附带密钥。工具缺失或调用失败时停止后续步骤，报告受阻原因，保留已完成的步骤。
 - [本机协作台](http://127.0.0.1:3840/) 显示连接状态、每一步的结果和下载入口。Muse 的「待命」仅表示没有待办。服务离线时，新任务保留在原工作台，恢复后程序自动接单。
 - 按编号、原文、初稿、步骤和格式匹配回执。同编号不重复调用，冲突时不返回其他任务的内容。10 分钟内最多新接 10 单。模型步骤超时为 180 秒。服务中断时，执行中的请求会标记受阻，请核对原任务后再重新派发，避免重复消耗额度。
 - 只处理当前桌面上指定 Muse 空间的专用派单和回执文本框。通过 Windows UI Automation 收发，不监听剪贴板、不读取聊天记录。多个窗口并存时定期查找有待办的窗口。建议保留一个窗口，并确认浏览器当前登录的是预期的账号。
@@ -28,17 +35,17 @@
 | Muse | 对话、判断分工、整理初稿和统一汇报 |
 | Codex | 临时只读 CLI 文本任务，关闭搜索、插件、子智能体及 shell 工具。Windows 启用本地回环代理时，CLI 可沿用该代理 |
 | 本地文件 | 自动生成 Markdown 或 CSV。单独使用本机协作台还支持 ICS 日历文件，不直接写入日历 |
-| Antigravity | 仅作手动备用，不进入自动队列 |
+| Antigravity | 通过 [Google Antigravity CLI](https://antigravity.google/docs/cli/headless/) 的 stream-json 模式执行新会话。只接收成功的最终文本，使用[会话权限](https://antigravity.google/docs/permissions/)禁止命令、读写文件、URL 和 MCP 操作，不接管桌面编辑器 |
 | 自选模型 | 仅在本机手动选择。配置 OFFICE_ENDPOINT、OFFICE_MODEL 和可选的 OFFICE_KEY 后重启。使用兼容 chat/completions 的 HTTPS 或本机地址 |
 
 本机可用 `start.cmd` 打开 3D 协作台。其他平台可运行 `npm ci --ignore-scripts` 和 `npm start` 使用本机功能。原空间自动收发依赖 Windows。运行 `npm test` 验证队列、文件和自动调度，不调用付费模型。
 
 ## 自动收发接口
 
-原空间的只读文本框 `office-outbox` 使用辅助功能名称 `MuseOffice.Outbox.v1`，值为待处理数组。手动历史单不进入此队列。程序仅接受 codex 和 desk，文件步骤位于最后。下方为示例。
+原空间的只读文本框 `office-outbox` 使用辅助功能名称 `MuseOffice.Outbox.v1`，值为待处理数组。手动历史单不进入此队列。程序接受 codex、antigravity 和 desk，各工具最多一次，文件步骤位于最后。默认使用 Muse 选定的顺序，本机还会检查原话里的明确点名、排除和先后要求。
 
 ```json
-[{"v":1,"id":"task-example","text":"整理为一条提示","draft":"先写目标再查回执","agents":["codex","desk"],"format":"md"}]
+[{"v":1,"id":"task-example","text":"先让 AG 写一条提示，再让 Codex 核对","draft":"先写目标再查回执","agents":["antigravity","codex","desk"],"format":"md"}]
 ```
 
 可编辑文本框 `office-inbox` 的名称为 `MuseOffice.Inbox.v1`。接单通知使用 online，终态为 done 或 blocked。原空间校验同号未完成任务，入账后移出队列。空闲时本机仅读取，不写心跳。
@@ -49,6 +56,7 @@
 
 ## 变更记录
 
+- 2026-12-25 · 加入 Antigravity 客户端自动执行，支持按任务分派、点名和双 AI 顺序协作。
 - 2026-12-25 · 接入 Windows 自动取单和回报，支持 Muse、Codex 和本地文件协作，新增一键启动、接单去重与本机备份。
 - 2026-12-25 · 原空间升级为居家创作室、Muse 调度厅和公司工区，保留 12 个岗位、三视角、语音输入、任务板，新增时段切换、多工具交接、按任务号核对回执。
 - 2026-12-25 · 新增本机 Three.js 协作台、任务队列、受阻重试、未读回报和三类文件导出。仓库中不含托管空间的私有数据。

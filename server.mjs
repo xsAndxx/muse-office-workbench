@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from '
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawn, execFileSync } from 'node:child_process'
 import { join, resolve, delimiter } from 'node:path'
+import { homedir } from 'node:os'
+import { antigravityRequest, antigravityResult } from './antigravity.mjs'
 import { Office, agents, check, artifact } from './office.mjs'
 import { connect } from './bridge.mjs'
 
@@ -21,7 +23,8 @@ function codexPath(){
     if(dir&&existsSync(exe))return exe
   }catch{}
 }
-const engines={codex:codexPath()}
+const agy=join(homedir(),'.gemini','bin',process.platform==='win32'?'agy.exe':'agy')
+const engines={codex:codexPath(),antigravity:existsSync(agy)?agy:binary('agy')}
 function localProxy(){
   if(process.platform!=='win32'||process.env.HTTPS_PROXY||process.env.ALL_PROXY)return
   try{
@@ -48,12 +51,13 @@ async function execute(name,prompt,signal){
     return (await response.json()).choices?.[0]?.message?.content
   }
   check(engines[name],'未在服务进程的 PATH 中找到 '+agents[name])
-  const args=['exec','--sandbox','read-only','--ephemeral','--skip-git-repo-check','--ignore-user-config',
+  const ag=name==='antigravity'
+  const {args,input}=ag?antigravityRequest(prompt):{input:prompt,args:['exec','--sandbox','read-only','--ephemeral','--skip-git-repo-check','--ignore-user-config',
     '--no-subagents','--no-read-memories','--web-search','disabled','--disable','shell_tool','--disable','unified_exec',
-    '--disable','apps','--disable','plugins','--color','never','-']
+    '--disable','apps','--disable','plugins','--color','never','-']}
   const env={...process.env}
   for(const key of ['OFFICE_KEY','OFFICE_ENDPOINT','OFFICE_MODEL'])delete env[key]
-  if(name==='codex'){
+  if(name==='codex'||ag){
     const proxy=localProxy()
     if(proxy)Object.assign(env,{HTTPS_PROXY:proxy,HTTP_PROXY:proxy,NO_PROXY:env.NO_PROXY||'localhost,127.0.0.1'})
     for(const key of Object.keys(env))if(/^CODEX_(THREAD|MCP_PARENT|TASK_|SESSION_|APP_TOOLS|TOOL_CALL)/.test(key))delete env[key]
@@ -64,17 +68,23 @@ async function execute(name,prompt,signal){
     child.on('error',()=>fail(new Error(agents[name]+' 进程中断或无法启动')))
     child.stdout.setEncoding('utf8').on('data',chunk=>{
       out+=chunk
-      if(out.length>33000){reason='输出过长，请缩小任务范围';child.kill()}
+      if(out.length>(ag?4*1024*1024:33000)){reason='输出过长，请缩小任务范围';child.kill()}
     })
     child.stderr.on('data',chunk=>{
       if(/timed out|connection refused|error sending request|network is unreachable|failed to connect/i.test(String(chunk)))network=true
-      if(/\b401\b|unauthorized|not logged in|login required/i.test(String(chunk)))reason='请先在客户端登录'
+      if(/\b401\b|unauthorized|not logged in|login required|authentication required|unauthenticated/i.test(String(chunk)))reason='请先登录对应 CLI'
       if(/rate limit exceeded|quota exceeded|\b429\b/i.test(String(chunk)))reason='额度或请求频率受限'
     })
     child.stdin.on('error',()=>{})
-    child.stdin.end(prompt)
+    child.stdin.end(input)
     child.on('close',(code,sig)=>{
-      if(code===0&&out.trim()&&out.length<=33000)ok(out)
+      if(ag&&out.trim()&&!sig){
+        try{
+          const result=antigravityResult(out)
+          if(code===0)return ok(result)
+        }catch(e){if(!reason&&!network)return fail(e)}
+      }
+      if(!ag&&code===0&&out.trim()&&out.length<=33000)ok(out)
       else fail(new Error(agents[name]+' · '+(reason||(network?'模型连接失败，请核对本机网络与代理':sig?'执行超时或被中断':'调用失败（'+code+'），请检查版本、登录与网络'))))
     })
   })
@@ -139,7 +149,7 @@ export function createServer(dir=join(root,'.data'),runner=execute,auto=[]){
         return res.end(body)
       }
       if(req.method==='GET'&&route==='/api/jobs')return send({jobs:office.jobs,bridge:bridge?.status,tools:{
-        muse:bridge?.status.state||'未开启自动调度',antigravity:'客户端交接',model:model&&endpoint?'已配置':'未配置',
+        muse:bridge?.status.state||'未开启自动调度',antigravity:engines.antigravity?'检测到 CLI':'未发现',model:model&&endpoint?'已配置':'未配置',
         desk:'本地可用',codex:engines.codex?'检测到 CLI':'未发现'
       }})
       if(req.method==='GET'&&route==='/api/file'){
@@ -164,7 +174,7 @@ export function createServer(dir=join(root,'.data'),runner=execute,auto=[]){
   })
   server.once('listening',()=>{
     if(process.platform==='win32'&&auto.length){
-      const tools=['codex','desk'].filter(k=>auto.includes(k)&&
+      const tools=['codex','antigravity','desk'].filter(k=>auto.includes(k)&&
         (k==='desk'||engines[k]))
       bridge=connect(office,tools)
     }
