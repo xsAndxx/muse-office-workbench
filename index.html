@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muse · 协作办公室</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+</head><body>
+<main id="room" aria-label="可旋转的微缩办公室"><canvas id="canvas"></canvas><div id="labels"></div></main>
+<header>
+<div class="brand"><span class="logo"><svg viewBox="0 0 40 40"><path d="M5 28V13q0-9 7-6l8 7 8-7q7-3 7 6v15q0 6-6 6H11q-6 0-6-6" fill="#fff9ec"/><path d="M14 20v3m12-3v3m-9 3q3 3 6 0" stroke="#273f42" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></span><div><b>Muse <i>Office</i></b><small id="summary">协作办公室</small></div></div>
+<nav>
+<button id="sun" title="切换时段"><span data-icon="sun"></span><span id="period">自动</span></button>
+<button id="tools"><span data-icon="plug"></span><span>工具</span></button>
+<button id="tasks"><span data-icon="inbox"></span>任务与回执<em id="count" hidden></em></button>
+</nav>
+</header>
+<div id="cams"><button data-cam="0" class="active">全景</button><button data-cam="1">创作间</button><button data-cam="2">会客厅</button><button data-cam="3">协作区</button></div>
+<aside id="zoom"><button id="zin" aria-label="放大" data-icon="plus"></button><button id="zout" aria-label="缩小" data-icon="minus"></button><button id="reset" aria-label="复位" data-icon="reset"></button></aside>
+<div id="compose">
+  <div id="last" hidden></div>
+  <div class="bar"><button id="leader"></button><textarea id="prompt" aria-label="输入任务或粘贴派单" placeholder="跟 Muse 说，或者粘贴派单…" rows="1" maxlength="26000"></textarea><button id="send" aria-label="查看派单" data-icon="arrow"></button></div>
+</div>
+<dialog id="panel"><div class="hd"><h2 id="title"></h2><button id="close" aria-label="关闭" data-icon="close"></button></div><div id="contents"></div></dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/desk.js"></script>
+</body></html>
