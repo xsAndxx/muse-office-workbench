@@ -1,13 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs'
+import {get} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setImmediate as tick} from 'node:timers/promises'
 import {Office,artifact} from './office.mjs'
 import {createServer} from './server.mjs'
-const order={v:1,id:'task-1',text:'归纳重点',agents:['codex','claude'],format:'md'}
+const order={v:1,id:'task-1',text:'归纳重点',agents:['codex','model'],format:'md'}
 test('两个执行方按顺序收到前一步产物，最终稿进入回执',async()=>{
  const calls=[]
  const office=new Office([],()=>{},async(name,prompt)=>{
@@ -86,9 +87,33 @@ test('本机同源派单、文件下载、持久化与静态文件边界',async 
  assert.match(await file.text(),/文档,通过/)
  for(const path of ['/','/style.css','/desk.js','/scene.js','/three.module.js','/three.core.js','/round.js'])assert.equal((await fetch(base+path)).status,200)
  for(const path of ['/.data/tasks.json','/server.mjs','/.git/config'])assert.equal((await fetch(base+path)).status,404)
+  assert.equal(readFileSync(join(dir,'tasks.json'),'utf8'),readFileSync(join(dir,'tasks.json.bak'),'utf8'))
+  writeFileSync(join(dir,'tasks.json'),Buffer.alloc(4))
  const again=createServer(dir,()=>assert.fail())
  t.after(()=>again.close())
  again.listen(0,'127.0.0.1');await once(again,'listening')
  const stored=await (await fetch('http://127.0.0.1:'+again.address().port+'/api/jobs')).json()
  assert.equal(stored.jobs[0].status,'done')
+})
+
+test('从 Muse 点击可下载完成的自动单，跨站请求不能读取队列、嵌入或下载本地手动单',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'muse-download-'))
+ const row={...order,agents:['desk'],title:'示例',status:'done',steps:[],report:'作品'}
+ writeFileSync(join(dir,'tasks.json'),JSON.stringify([row,{...row,id:'auto',source:'muse'}]))
+ const s=createServer(dir,()=>assert.fail())
+ t.after(()=>{s.close();rmSync(dir,{recursive:true,force:true})})
+ s.listen(0,'127.0.0.1');await once(s,'listening')
+ const base='http://127.0.0.1:'+s.address().port
+ const visit=(path,extra={})=>new Promise((ok,fail)=>{
+   get(base+path,{headers:{'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','sec-fetch-dest':'document','sec-fetch-user':'?1',...extra}},r=>{
+     r.resume();ok(r.statusCode)
+   }).on('error',fail)
+ })
+ const file='/api/file?id=auto'
+ assert.equal(await visit(file),200)
+ assert.equal(await visit('/api/jobs'),403)
+ assert.equal(await visit('/api/file?id=task-1'),403)
+ assert.equal(await visit(file,{'sec-fetch-dest':'iframe'}),403)
+ assert.equal(await visit(file,{'sec-fetch-mode':'cors'}),403)
+ assert.equal(await visit(file,{'sec-fetch-user':'?0'}),403)
 })

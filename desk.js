@@ -1,7 +1,7 @@
 import {drawOffice} from './scene.js'
 const $=s=>document.querySelector(s)
-const names={muse:'Muse',claude:'Claude',codex:'Codex',antigravity:'Antigravity',model:'自选模型',desk:'本地工具'}
-const palette={muse:'#199681',claude:'#e17c58',codex:'#3c74a7',antigravity:'#678c68',model:'#9679c6',desk:'#a87539'}
+const names={muse:'Muse',codex:'Codex',antigravity:'Antigravity',model:'自选模型',desk:'本地工具'}
+const palette={muse:'#199681',codex:'#3c74a7',antigravity:'#678c68',model:'#9679c6',desk:'#a87539'}
 const status={queued:'排队中',running:'执行中',handoff:'待回执',done:'已完成',blocked:'受阻',cancelled:'已取消'}
 const colors={running:'#08ad7f',done:'#129276',blocked:'#d55834',handoff:'#f2a31b',queued:'#3483ab',cancelled:'#9dadb0'}
 const muse='https://muse.ai/library/artifacts/guan-li-gong-zuo-tai'
@@ -59,7 +59,7 @@ async function api(path,body){
 }
 const working=j=>['queued','running','handoff'].includes(j.status)
 const owner=j=>j.agents[Math.min(j.steps.length,j.agents.length-1)]
-const label=j=>status[j.status]+' · '+names[owner(j)]
+const label=j=>status[j.status]+' · '+(names[owner(j)]||'历史工具')
 const jobNow=()=>list.find(j=>j.id===focusId)
 let refreshing,known={}
 async function refresh(){
@@ -73,7 +73,7 @@ async function load(){
  list=data.jobs;tools=data.tools
  const count=list.filter(j=>j.unread).length
  $('#count').hidden=!count;$('#count').textContent=count
- $('#summary').textContent=list.filter(j=>j.status==='running').length+' 执行中 · '+list.filter(j=>j.status==='handoff').length+' 待回执'
+ $('#summary').textContent=(data.bridge?data.bridge.state+' · ':'')+list.filter(j=>j.status==='running').length+' 执行中 · '+list.filter(j=>j.status==='handoff').length+' 待回执'
  for(const [k,b] of Object.entries(tags)){
  const j=list.find(j=>owner(j)===k&&working(j))||list.find(j=>owner(j)===k&&j.unread)
  const state=j?.status||''
@@ -97,9 +97,8 @@ async function load(){
  }catch{$('#summary').textContent='本机服务断开 · 正在重连'}
 }
 const how={
- muse:'在原空间直接对话，由 Muse 调用已连接的工具。这里可复制任务并带回真实回复。',
+ muse:'请在 Muse 管理工作台说出需求。自动派单由本机接收，完成后原路汇报。本机直接发给 Muse 的任务仍需手动交接。',
  codex:'使用本机 Codex CLI 只读模式整理或复核内容。需登录，使用模型额度。',
- claude:'由 Claude Code 处理文本，关闭内置工具，需登录并使用模型额度。',
  antigravity:'复制任务到 Antigravity 客户端，核对回复后粘贴回来继续协作。',
  model:'可连接 OpenAI 兼容接口。在服务环境中设置 OFFICE_ENDPOINT、OFFICE_MODEL 及可选 OFFICE_KEY，重启后生效。',
  desk:'无需模型。原文保存为 Markdown、制表符分列的 CSV 或日历事件。'
@@ -137,13 +136,13 @@ function detail(id){
  if(!j)return board()
  const k=owner(j)
  const done=j.status==='done',wait=j.status==='handoff',blocked=j.status==='blocked'
- show('detail',label(j),'<strong>'+esc(j.title)+'</strong><p>'+time(j.created)+' · '+j.agents.map(a=>names[a]).join(' → ')+' → '+j.format.toUpperCase()+'</p>'+
- '<details><summary>派单内容 · '+esc(j.id)+'</summary><pre class="readout">'+esc(j.text)+'</pre></details>'+
- j.steps.slice(0,done?-1:undefined).map(s=>'<details><summary>'+names[s.name]+' 已交接 · '+time(s.at)+'</summary><pre class="readout">'+esc(s.output)+'</pre></details>').join('')+
+ show('detail',label(j),'<strong>'+esc(j.title)+'</strong><p>'+time(j.created)+' · '+j.agents.map(a=>names[a]||'历史工具').join(' → ')+' → '+j.format.toUpperCase()+'</p>'+
+ (j.source==='muse'?'<p>Muse 自动派单 · 结果将回到原工作台</p>'+(j.draft?'<details><summary>Muse 初稿</summary><pre class="readout">'+esc(j.draft)+'</pre></details>':''):'')+'<details><summary>派单内容 · '+esc(j.id)+'</summary><pre class="readout">'+esc(j.text)+'</pre></details>'+
+ j.steps.slice(0,done?-1:undefined).map(s=>'<details><summary>'+(names[s.name]||'历史工具')+' 已交接 · '+time(s.at)+'</summary><pre class="readout">'+esc(s.output)+'</pre></details>').join('')+
  (j.report?'<h3>'+(wait?'交给 '+names[k]:done?'工作汇报':'处理说明')+'</h3><pre class="readout">'+esc(j.report)+'</pre>':'<p>等待程序返回结果，可关闭此面板，稍后在回执箱查看。</p>')+
  (wait?'<div class="btns">'+button('copy','复制任务','primary')+(k==='muse'?link:'')+'</div><label for="reply">把 '+names[k]+' 的实际回复粘贴在这里</label><textarea id="reply" maxlength="32000"></textarea><p>核对编号和结果后确认。后续工具会收到原始任务及这份回复。</p><div class="btns">'+button('reply','确认并继续','primary')+button('block','报告受阻')+'</div>':'')+
  '<div class="btns">'+(done?'<a class="primary" href="/api/file?id='+encodeURIComponent(id)+'" download>下载 '+j.format.toUpperCase()+'</a>'+button('copy','复制结果'):'')+
- (blocked?button('retry','重试当前步骤','primary'):'')+((done||blocked)?button('receipt','复制 Muse 回执'):'')+
+ (blocked&&j.agents.every(k=>Object.hasOwn(names,k))&&!j.source?button('retry','重试当前步骤','primary'):'')+((done||blocked)&&!j.source?button('receipt','复制 Muse 回执'):'')+
  (working(j)?button('cancel','停止任务'):'')+button('board','全部任务')+'</div>')
  if(j.unread)api('action',{id,action:'read'}).catch(e=>notice(e.message))
 }
@@ -185,7 +184,7 @@ async function run(cmd){
  const [action,key]=cmd.split(':')
  switch(action){
  case 'pick':pick(key);panel.close();input.focus();return
- case 'focus':setCam(({muse:2,desk:1,codex:3,claude:1,model:1,antigravity:3})[key]);panel.close();return
+ case 'focus':setCam(({muse:2,desk:1,codex:3,model:1,antigravity:3})[key]);panel.close();return
  case 'person':person(key);return
  case 'tools':chooser();return
  case 'board':board();return

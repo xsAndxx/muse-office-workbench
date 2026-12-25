@@ -232,12 +232,11 @@ function workstation(id,x,z,c,hair,style,r){
  plant(g,-.925,1.17,-.22,.31)
  colleague(id,x-Math.sin(r)*.92,1.09,z-Math.cos(r)*.92,c,hair,style,r)
 }
-workstation('claude',-7.34,-.84,coral,'#9a4c30',2,.14)
+workstation('desk',-7.34,-.84,coral,'#9a4c30',2,.14)
 workstation('model',-4.69,-.03,'#9c80cc','#47385c',4,-.13)
 workstation('codex',4.65,-.26,blue,'#403133',1,.1)
 workstation('antigravity',7.3,-.83,teal,'#fdf0c8',3,-.12)
 colleague('muse',.02,.99,-.61,'#f7a32e','#503e38',0,.02)
-colleague('desk',-4.82,.39,3.04,blue,'#b17949',5,.16)
 for(const j of [-1,1]){
  const g=group(studio,j*5.58,.05,2.68)
  cyl(g,oak,0,.3,0,.22,.54);cyl(g,maple,0,.6,0,.5,.09)
