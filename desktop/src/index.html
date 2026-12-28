@@ -202,6 +202,37 @@
   .tbtn{white-space:nowrap;flex:none}
   :root{--panel-solid:#fbfcfd}
   body.dark{--panel-solid:#171d1e}
+
+  /* ===== v0.5 左右分工去重 + 美化：左=会话列表，右=群成员/员工详情 ===== */
+  #memberPanel.open{width:252px;min-width:252px}
+  #memberPanel .inner{width:252px;padding:20px 16px}
+  .conv.pin .nm{font-size:14.5px}
+  .conv{padding:12px}
+  .conv .preview{font-size:12.5px}
+  .sideLabel{padding-top:16px}
+  .member{padding:8px 8px;border-radius:14px}
+  .member:hover{transform:translateX(2px)}
+  .member .ava{width:38px;height:38px;min-width:38px}
+  .detailCard{text-align:center;padding:22px 14px 18px;border:1px solid var(--line);border-radius:20px;
+    background:linear-gradient(165deg,rgba(14,138,114,.10),rgba(201,169,106,.08) 70%),var(--panel-solid);box-shadow:var(--shadow)}
+  .detailCard .ava{width:76px;height:76px;min-width:76px;margin:0 auto}
+  .detailName{font-family:var(--serif);font-size:19px;font-weight:700;letter-spacing:.03em;margin-top:12px}
+  .detailSub{color:var(--sub);font-size:12px;margin:4px 0 10px}
+  .infoCard{border:1px solid var(--line);border-radius:16px;padding:6px 14px;background:var(--panel-solid);box-shadow:var(--shadow)}
+  .infoRow,.quotaRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;font-size:12.5px;border-bottom:1px dashed var(--line)}
+  .infoRow:last-child,.quotaRow:last-child{border-bottom:0}
+  .infoRow span,.quotaRow span{color:var(--sub)}
+  .infoRow b,.quotaRow b{font-weight:600;text-align:right;word-break:break-all}
+  .infoRow .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;font-weight:500}
+  .quotaBar{height:6px;border-radius:99px;background:rgba(128,140,135,.18);overflow:hidden;margin:2px 0 10px}
+  .quotaBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent2),var(--gold))}
+  .taskItem{border:1px solid var(--line);border-radius:13px;padding:10px 12px;font-size:12.5px;line-height:1.6;background:var(--panel);margin-bottom:8px}
+  .taskTm{color:var(--sub);font-size:11px;margin-top:4px}
+  .taskEmpty{color:var(--sub);font-size:12.5px;line-height:1.7;padding:4px 2px}
+  .detailBtn{width:100%;margin-top:16px;padding:10px;border:1px solid var(--line);border-radius:13px;background:transparent;color:var(--accent);font-weight:700;font-size:13px}
+  .detailBtn:hover{border-color:rgba(10,107,92,.45);background:rgba(10,107,92,.06)}
+  .bubble{font-size:14.5px}
+  #topbar h1{font-size:19px}
 </style>
 </head>
 <body>
@@ -216,10 +247,10 @@
 </nav>
 <aside id="side">
   <div id="sideHead"><div class="me"><img alt="老大"></div><div><b>老大</b><div class="ver" id="verText">管理工作台</div></div></div>
-  <div id="searchWrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="search" placeholder="搜索员工"></div>
-  <div class="sideLabel">群聊</div>
+  <div id="searchWrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="search" placeholder="搜索会话"></div>
+  <div class="sideLabel">会话</div>
   <div id="groupConv"></div>
-  <div class="sideLabel">员工（点选派活对象）</div>
+  <div class="sideLabel">私聊</div>
   <div id="convList"></div>
   <div id="sideFoot">
     <button id="btnAdd">＋ 添加员工</button>
@@ -250,11 +281,7 @@
     </div>
   </div>
 </div>
-<aside id="memberPanel"><div class="inner">
-  <div class="announce"><b>群公告</b>老大一句话派活，Muse 调度，员工在群里回话汇报。只显示已授权上岗的员工。</div>
-  <div class="mpLabel" id="memberCount">群成员</div>
-  <div id="memberList"></div>
-</div></aside>
+<aside id="memberPanel"><div class="inner" id="rightInner"></div></aside>
 </div>
 </section>
 

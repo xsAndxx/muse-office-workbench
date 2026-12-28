@@ -1,6 +1,8 @@
 // QQ/微信群聊式派活台：左侧会话/员工列表，右侧群聊，@点名派活。
 let cfg = null;
-let selected = 'codex';          // 当前点名的派活对象（无 @ 时用它）
+let selected = 'codex';          // 群聊里点名的派活对象（无 @ 时用它）
+let activeConv = 'group';        // 当前会话：'group'=工作台群，否则为员工 id（私聊）
+let groupUnread = 0;
 let unread = {};                 // employeeId -> 未读数
 let busy = {};                   // employeeId -> 是否处理中
 let appVersion = '';
@@ -50,70 +52,115 @@ function visibleEmployees() {
   // 只显示已授权上岗的员工；Muse 预留位标注未接入。
   return cfg.employees.filter(e => e.configured || e.id === 'muse');
 }
-function lastMsgOf(emp) {
-  const ms = (cfg.messages || []).filter(m => m.who === emp.name || (m.me && m.target === emp.id));
-  return ms[ms.length - 1] || null;
+const convOf = m => m.conv || 'group';   // 旧消息无 conv 字段 = 群聊
+const msgsOf = conv => (cfg.messages || []).filter(m => convOf(m) === conv);
+function lastMsgOf(emp) { const ms = msgsOf(emp.id); return ms[ms.length - 1] || null; }
+const CHANNEL_LABEL = { 'local-cli': '本地 CLI', 'api': 'HTTP API', 'mcp': 'MCP', 'muse': 'Muse 通道（预留）' };
+function quotaHtml(e) {
+  const q = String(e.quota || '未知');
+  const pct = /^(\d+(\.\d+)?)%$/.test(q) ? parseFloat(q) : null;
+  return `<div class="quotaRow"><span>额度</span><b>${esc(q)}</b></div>` +
+    (pct !== null ? `<div class="quotaBar"><i style="width:${Math.min(100, pct)}%"></i></div>` : '');
+}
+function openConv(conv) {
+  activeConv = conv;
+  if (conv === 'group') groupUnread = 0; else { unread[conv] = 0; selected = conv; }
+  renderSide(); renderTarget(); renderMsgs(); $('input').focus();
 }
 
 function renderSide() {
   const emps = visibleEmployees();
-  $('groupName').textContent = `工作台群（${emps.length + 1}）`;
-  $('memberLine').textContent = ['老大', ...emps.map(e =>
-    e.name + (busy[e.id] ? '·忙' : e.configured ? '' : '·未接入'))].join('、');
+  const inGroup = activeConv === 'group';
+  const peer = inGroup ? null : cfg.employees.find(e => e.id === activeConv);
+  $('groupName').textContent = inGroup ? `工作台群（${emps.length + 1}）` : (peer ? peer.name : '私聊');
+  $('memberLine').textContent = inGroup
+    ? ['老大', ...emps.map(e => e.name + (busy[e.id] ? '·忙' : e.configured ? '' : '·未接入'))].join('、')
+    : peer ? `${peer.type} · ${busy[peer.id] ? '处理中…' : peer.configured ? '待命' : '未接入（预留）'}` : '';
+  $('btnMembers').textContent = inGroup ? '群成员' : '员工详情';
+  $('input').placeholder = inGroup ? '发消息派活，输入 @ 点名员工…' : `私聊派活给 ${peer ? peer.name : ''}…`;
 
-  const last = (cfg.messages || [])[(cfg.messages || []).length - 1];
-  const totalUnread = Object.values(unread).reduce((a, b) => a + b, 0);
+  // 左侧 = 会话列表：工作台群置顶 + 每位员工私聊，按最近消息排序
+  const gLast = msgsOf('group').slice(-1)[0];
   $('groupConv').innerHTML =
-    `<div class="conv sel">${avatarHtml('群')}<div class="mid">
-       <div class="nm">工作台群</div>
-       <div class="preview">${last ? esc((last.me ? '老大：' : last.who + '：') + last.text) : '暂无消息'}</div>
-     </div><div class="tm">${last ? fmtTime(last.ts).split(' ').pop() : ''}</div>
-     ${totalUnread ? `<span class="badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : ''}</div>`;
+    `<div class="conv pin${inGroup ? ' sel' : ''}" id="groupConvItem">${avatarHtml('群')}<div class="mid">
+       <div class="nm">工作台群<span class="tag">置顶</span></div>
+       <div class="preview">${gLast ? esc((gLast.me ? '老大：' : gLast.who + '：') + gLast.text) : '暂无消息'}</div>
+     </div><div class="tm">${gLast ? fmtTime(gLast.ts).split(' ').pop() : ''}</div>
+     ${groupUnread ? `<span class="badge">${groupUnread > 99 ? '99+' : groupUnread}</span>` : ''}</div>`;
+  $('groupConvItem').onclick = () => openConv('group');
 
   const kw = $('search').value.trim().toLowerCase();
   $('convList').innerHTML = '';
-  emps.filter(e => !kw || e.name.toLowerCase().includes(kw)).forEach(e => {
-    const lm = lastMsgOf(e);
-    const dot = busy[e.id] ? 'busy' : e.configured ? '' : 'off';
-    const d = document.createElement('div');
-    d.className = 'conv' + (e.id === selected ? ' sel' : '');
-    d.innerHTML = avatarHtml(e.name, dot) +
-      `<div class="mid"><div class="nm">${esc(e.name)}${e.configured ? '' : '<span class="tag">未接入</span>'}</div>
-       <div class="preview">${busy[e.id] ? '处理中…' : lm ? esc(lm.text) : esc(e.type + ' · 额度' + (e.quota || '未知'))}</div></div>
-       <div class="tm">${lm ? fmtTime(lm.ts).split(' ').pop() : ''}</div>` +
-      (unread[e.id] ? `<span class="badge">${unread[e.id] > 99 ? '99+' : unread[e.id]}</span>` : '');
-    d.onclick = () => {
-      selected = e.id; unread[e.id] = 0;
-      renderSide(); renderTarget(); $('input').focus();
-    };
-    $('convList').appendChild(d);
-  });
-  renderMembers(emps);
-  const sel = cfg.employees.find(e => e.id === selected);
+  emps.filter(e => !kw || e.name.toLowerCase().includes(kw))
+    .slice().sort((a, b) => ((lastMsgOf(b) || {}).ts || 0) - ((lastMsgOf(a) || {}).ts || 0))
+    .forEach(e => {
+      const lm = lastMsgOf(e);
+      const dot = busy[e.id] ? 'busy' : e.configured ? '' : 'off';
+      const d = document.createElement('div');
+      d.className = 'conv' + (activeConv === e.id ? ' sel' : '');
+      d.innerHTML = avatarHtml(e.name, dot) +
+        `<div class="mid"><div class="nm">${esc(e.name)}${e.configured ? '' : '<span class="tag">未接入</span>'}</div>
+         <div class="preview">${busy[e.id] ? '处理中…' : lm ? esc((lm.me ? '老大：' : '') + lm.text) : '点开私聊派活 · ' + esc(e.type)}</div></div>
+         <div class="tm">${lm ? fmtTime(lm.ts).split(' ').pop() : ''}</div>` +
+        (unread[e.id] ? `<span class="badge">${unread[e.id] > 99 ? '99+' : unread[e.id]}</span>` : '');
+      d.onclick = () => openConv(e.id);
+      $('convList').appendChild(d);
+    });
+  renderRightPanel(emps);
+  const sel = inGroup ? cfg.employees.find(e => e.id === selected) : peer;
   $('modelPickName').textContent = sel ? '@' + sel.name : '未点名';
 }
-function renderMembers(emps) {
-  $('memberCount').textContent = `群成员 ${emps.length + 1}`;
+function renderRightPanel(emps) {
+  // 右侧与左侧分工：群聊=群公告+成员角色/状态/额度；私聊=该员工详情卡
+  const box = $('rightInner');
+  if (activeConv !== 'group') {
+    const e = cfg.employees.find(x => x.id === activeConv);
+    if (!e) { box.innerHTML = ''; return; }
+    const tasks = (cfg.messages || []).filter(m => m.me && m.target === e.id).slice(-5).reverse();
+    box.innerHTML =
+      `<div class="detailCard">${avatarHtml(e.name, busy[e.id] ? 'busy' : e.configured ? '' : 'off')}
+        <div class="detailName">${esc(e.name)}</div>
+        <div class="detailSub">${esc(e.type)}${e.configured ? '' : ' · 未接入（预留位）'}</div>
+        <span class="roleTag ${e.id === 'muse' ? 'green' : ''}">${e.id === 'muse' ? '调度' : e.configured ? '员工' : '未接入'}</span>
+      </div>
+      <div class="mpLabel">接入信息</div>
+      <div class="infoCard">
+        <div class="infoRow"><span>状态</span><b>${busy[e.id] ? '处理中…' : e.configured ? '待命' : '未接入'}</b></div>
+        <div class="infoRow"><span>通道</span><b>${esc(CHANNEL_LABEL[e.channel] || e.channel || '未知')}</b></div>
+        ${e.command ? `<div class="infoRow"><span>命令</span><b class="mono">${esc(e.command)}</b></div>` : ''}
+        ${e.baseUrl ? `<div class="infoRow"><span>地址</span><b class="mono">${esc(e.baseUrl)}</b></div>` : ''}
+        ${quotaHtml(e)}
+      </div>
+      <div class="mpLabel">最近任务</div>
+      ${tasks.length ? tasks.map(t => `<div class="taskItem">${esc(t.text)}<div class="taskTm">${fmtTime(t.ts)}</div></div>`).join('')
+        : '<div class="taskEmpty">暂无派活记录，在下方输入即可私聊派活。</div>'}
+      <button class="detailBtn" id="backGroup">回到工作台群</button>`;
+    $('backGroup').onclick = () => openConv('group');
+    return;
+  }
   const rows = [{ name: '老大', role: '群主', sub: '派活', cls: '' },
     ...emps.map(e => ({
-      name: e.name, id: e.id,
+      name: e.name, id: e.id, emp: e,
       role: e.id === 'muse' ? '调度' : e.configured ? '员工' : '未接入',
-      sub: busy[e.id] ? '处理中…' : e.configured ? e.type : '预留位',
+      sub: busy[e.id] ? '处理中…' : e.configured ? `${e.type} · 额度${e.quota || '未知'}` : '预留位',
       cls: e.id === 'muse' ? 'green' : ''
     }))];
-  $('memberList').innerHTML = '';
+  box.innerHTML =
+    `<div class="announce"><b>群公告</b>老大一句话派活，Muse 调度，员工在群里回话汇报。只显示已授权上岗的员工；点成员可私聊。</div>
+     <div class="mpLabel">群成员 ${emps.length + 1}</div><div id="memberList"></div>`;
   rows.forEach(m => {
     const d = document.createElement('div');
     d.className = 'member';
-    d.innerHTML = avatarHtml(m.name) +
+    d.title = m.id ? '点开与 ' + m.name + ' 私聊' : '';
+    d.innerHTML = avatarHtml(m.name, m.emp ? (busy[m.id] ? 'busy' : m.emp.configured ? '' : 'off') : '') +
       `<div class="mn">${esc(m.name)}<div class="ms">${esc(m.sub)}</div></div><span class="roleTag ${m.cls}">${m.role}</span>`;
-    if (m.id) d.onclick = () => { selected = m.id; unread[m.id] = 0; renderSide(); renderTarget(); $('input').focus(); };
+    if (m.id) d.onclick = () => openConv(m.id);
     $('memberList').appendChild(d);
   });
 }
 
 function renderTarget() {
-  const emp = cfg.employees.find(e => e.id === selected);
+  const emp = activeConv === 'group' ? cfg.employees.find(e => e.id === selected) : null;
   $('targetChip').classList.toggle('show', !!emp);
   if (emp) $('targetName').textContent = '@' + emp.name;
 }
@@ -137,20 +184,34 @@ function renderMsg(m) {
   box.scrollTop = box.scrollHeight;
   return d;
 }
-function addMsg(who, text, me, target) {
-  const m = { who, text, me, target: target || null, ts: Date.now() };
+function renderMsgs() {
+  $('msgs').innerHTML = '';
+  lastSepTs = 0;
+  if (activeConv === 'group') {
+    const welcome = document.createElement('div');
+    welcome.className = 'welcome';
+    welcome.innerHTML = '<div class="wtitle">老大，今天<em>派什么活</em>？</div>' +
+      '<p>一句话派活，Muse 调度，员工在群里回话汇报。<br>输入 @ 点名，或点左侧会话私聊派活。</p><div class="wline"></div>';
+    $('msgs').appendChild(welcome);
+  }
+  msgsOf(activeConv).slice(-100).forEach(renderMsg);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+function addMsg(who, text, me, target, conv) {
+  const m = { who, text, me, target: target || null, conv: conv || activeConv, ts: Date.now() };
   cfg.messages.push(m);
   if (cfg.messages.length > 500) cfg.messages = cfg.messages.slice(-500);
   window.office.saveConfig(cfg);
-  renderMsg(m);
-  if (!me) {
-    const emp = cfg.employees.find(e => e.name === who);
-    if (emp && emp.id !== selected) unread[emp.id] = (unread[emp.id] || 0) + 1;
+  if (m.conv === activeConv) renderMsg(m);
+  else if (!me) {
+    if (m.conv === 'group') groupUnread++;
+    else unread[m.conv] = (unread[m.conv] || 0) + 1;
   }
   renderSide();
   return m;
 }
-function showTyping(emp) {
+function showTyping(emp, conv) {
+  if (conv !== activeConv) return { remove() {} };
   const d = document.createElement('div');
   d.className = 'row';
   d.innerHTML = avatarHtml(emp.name) +
@@ -170,26 +231,27 @@ function parseMentions(text) {
 async function send() {
   const text = $('input').value.trim(); if (!text) return;
   $('input').value = ''; autoGrow(); syncSend();
+  const conv = activeConv;
   let targets = parseMentions(text);
-  if (!targets.length && selected) {
-    const emp = cfg.employees.find(e => e.id === selected);
+  if (!targets.length) {
+    const emp = cfg.employees.find(e => e.id === (conv === 'group' ? selected : conv));
     if (emp) targets = [emp];
   }
-  addMsg('老大', text, true, targets[0] && targets[0].id);
+  addMsg('老大', text, true, targets[0] && targets[0].id, conv);
   if (!targets.length) {
-    addMsg('Muse', '老大，先点左侧员工点名，或输入 @ 选择派给谁。', false);
+    addMsg('Muse', '老大，输入 @ 选择派给谁，或点左侧会话私聊派活。', false, null, conv);
     return;
   }
   for (const emp of targets) {           // 多 @ 依次派活，逐个回话
     busy[emp.id] = true; renderSide();
-    const typing = showTyping(emp);
+    const typing = showTyping(emp, conv);
     try {
       const r = await window.office.dispatch(emp.id, text);
       typing.remove();
-      addMsg(emp.name, (r.ok ? '完成：' : '卡住：') + r.text, false);
+      addMsg(emp.name, (r.ok ? '完成：' : '卡住：') + r.text, false, null, conv);
     } catch (e) {
       typing.remove();
-      addMsg(emp.name, '卡住：' + e.message, false);
+      addMsg(emp.name, '卡住：' + e.message, false, null, conv);
     } finally {
       busy[emp.id] = false; renderSide();
     }
@@ -233,7 +295,7 @@ function pickAt(emp) {
   el.value = `${before}@${emp.name} ${after}`;
   const pos = before.length + emp.name.length + 2;
   el.focus(); el.setSelectionRange(pos, pos);
-  selected = emp.id; unread[emp.id] = 0;
+  selected = emp.id;
   closeAt(); autoGrow(); syncSend(); renderSide(); renderTarget();
 }
 $('input').addEventListener('input', () => {
@@ -326,7 +388,7 @@ $('addOk').onclick = async () => {
   await window.office.saveConfig(cfg);
   selected = emp.id;
   renderSide(); renderTarget(); $('dlgAdd').close();
-  addMsg(emp.name, '授权成功，已上岗。', false);
+  addMsg(emp.name, '授权成功，已上岗。', false, null, 'group');
 };
 
 function renderMcp() {
@@ -410,16 +472,9 @@ $('mcpPresetGrid').querySelectorAll('.preset').forEach(btn => {
   applyTheme();
   appVersion = await window.office.appVersion().catch(() => '');
   if (appVersion) $('verText').textContent = '管理工作台 v' + appVersion;
-  renderSide(); renderTarget();
-  const welcome = document.createElement('div');
-  welcome.className = 'welcome';
-  welcome.innerHTML = '<div class="wtitle">老大，今天<em>派什么活</em>？</div>' +
-    '<p>一句话派活，Muse 调度，员工在群里回话汇报。<br>点左侧员工点名，或输入 @ 选择派给谁。</p><div class="wline"></div>';
-  $('msgs').appendChild(welcome);
-  cfg.messages.slice(-100).forEach(renderMsg);
-  $('msgs').scrollTop = $('msgs').scrollHeight;
+  renderSide(); renderTarget(); renderMsgs();
   if (!cfg.messages.length) {
-    addMsg('Muse', '老大，群聊版就绪。左侧点员工点名，或输入 @ 选择派活；我本体暂无公开桌面通道，预留位已留好，不假装连通。', false);
+    addMsg('Muse', '老大，就绪。群里输入 @ 点名派活，或点左侧会话与员工私聊；我本体暂无公开桌面通道，预留位已留好，不假装连通。', false, null, 'group');
   }
   $('input').focus();
 })();
