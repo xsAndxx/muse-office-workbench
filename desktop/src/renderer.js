@@ -1,39 +1,269 @@
+// QQ/微信群聊式派活台：左侧会话/员工列表，右侧群聊，@点名派活。
 let cfg = null;
-let selected = 'codex';
+let selected = 'codex';          // 当前点名的派活对象（无 @ 时用它）
+let unread = {};                 // employeeId -> 未读数
+let busy = {};                   // employeeId -> 是否处理中
+let appVersion = '';
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function renderStaff() {
-  const box = $('staff'); box.innerHTML = '';
-  // 只显示已授权上岗的员工；Muse 预留位单独标注未接入。
-  cfg.employees.filter(e => e.configured || e.id === 'muse').forEach(e => {
+// 头像：首字母 + 按名字取色（不用品牌 Logo）
+const COLORS = ['#0a7d6c', '#3b6ea5', '#7a5ea8', '#b0623a', '#4a7d3a', '#a53b5e', '#3a8fa5', '#8a6d2f'];
+function colorOf(name) {
+  let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+function avatarHtml(name, dotClass) {
+  const ch = esc(String(name || '?').trim().slice(0, 1).toUpperCase());
+  return `<div class="ava" style="background:${colorOf(name)}">${ch}${dotClass ? `<span class="dot ${dotClass}"></span>` : ''}</div>`;
+}
+function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), now = new Date();
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (d.toDateString() === now.toDateString()) return hm;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return '昨天 ' + hm;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+}
+function visibleEmployees() {
+  // 只显示已授权上岗的员工；Muse 预留位标注未接入。
+  return cfg.employees.filter(e => e.configured || e.id === 'muse');
+}
+function lastMsgOf(emp) {
+  const ms = (cfg.messages || []).filter(m => m.who === emp.name || (m.me && m.target === emp.id));
+  return ms[ms.length - 1] || null;
+}
+
+function renderSide() {
+  const emps = visibleEmployees();
+  $('groupName').textContent = `工作台群（${emps.length + 1}）`;
+  $('memberLine').textContent = ['老大', ...emps.map(e =>
+    e.name + (busy[e.id] ? '·忙' : e.configured ? '' : '·未接入'))].join('、');
+
+  const last = (cfg.messages || [])[(cfg.messages || []).length - 1];
+  const totalUnread = Object.values(unread).reduce((a, b) => a + b, 0);
+  $('groupConv').innerHTML =
+    `<div class="conv sel">${avatarHtml('群')}<div class="mid">
+       <div class="nm">工作台群</div>
+       <div class="preview">${last ? esc((last.me ? '老大：' : last.who + '：') + last.text) : '暂无消息'}</div>
+     </div><div class="tm">${last ? fmtTime(last.ts).split(' ').pop() : ''}</div>
+     ${totalUnread ? `<span class="badge">${totalUnread > 99 ? '99+' : totalUnread}</span>` : ''}</div>`;
+
+  const kw = $('search').value.trim().toLowerCase();
+  $('convList').innerHTML = '';
+  emps.filter(e => !kw || e.name.toLowerCase().includes(kw)).forEach(e => {
+    const lm = lastMsgOf(e);
+    const dot = busy[e.id] ? 'busy' : e.configured ? '' : 'off';
     const d = document.createElement('div');
-    d.className = 'emp' + (e.id === selected ? ' sel' : '');
-    d.innerHTML = `<span class="dot" style="background:${e.configured ? '#2e9e6b' : '#c9a96a'}"></span>${e.name}` +
-      `<div class="sub">${e.configured ? e.status : '未接入（预留）'} · 额度${e.quota || '未知'}</div>`;
-    d.onclick = () => { selected = e.id; renderStaff(); $('input').focus(); };
-    box.appendChild(d);
+    d.className = 'conv' + (e.id === selected ? ' sel' : '');
+    d.innerHTML = avatarHtml(e.name, dot) +
+      `<div class="mid"><div class="nm">${esc(e.name)}${e.configured ? '' : '<span class="tag">未接入</span>'}</div>
+       <div class="preview">${busy[e.id] ? '处理中…' : lm ? esc(lm.text) : esc(e.type + ' · 额度' + (e.quota || '未知'))}</div></div>
+       <div class="tm">${lm ? fmtTime(lm.ts).split(' ').pop() : ''}</div>` +
+      (unread[e.id] ? `<span class="badge">${unread[e.id] > 99 ? '99+' : unread[e.id]}</span>` : '');
+    d.onclick = () => {
+      selected = e.id; unread[e.id] = 0;
+      renderSide(); renderTarget(); $('input').focus();
+    };
+    $('convList').appendChild(d);
   });
 }
-function addMsg(who, text, me) {
+
+function renderTarget() {
+  const emp = cfg.employees.find(e => e.id === selected);
+  $('targetChip').classList.toggle('show', !!emp);
+  if (emp) $('targetName').textContent = '@' + emp.name;
+}
+$('targetClear').onclick = () => { selected = null; renderSide(); renderTarget(); };
+
+let lastSepTs = 0;
+function renderMsg(m) {
+  const box = $('msgs');
+  if (m.ts && m.ts - lastSepTs > 5 * 60 * 1000) {
+    const s = document.createElement('div');
+    s.className = 'timesep'; s.textContent = fmtTime(m.ts);
+    box.appendChild(s); lastSepTs = m.ts;
+  }
   const d = document.createElement('div');
-  d.className = 'msg ' + (me ? 'me' : 'them');
-  d.innerHTML = (me ? '' : `<div class="who">${who}</div>`) + text.replace(/</g, '&lt;');
+  d.className = 'row' + (m.me ? ' me' : '');
+  const text = esc(m.text).replace(/@([^\s@]+)/g, '<span class="at">@$1</span>');
+  d.innerHTML = avatarHtml(m.me ? '老大' : m.who) +
+    `<div class="body"><div class="who">${esc(m.me ? '老大' : m.who)}${m.ts ? ' · ' + fmtTime(m.ts) : ''}</div>
+     <div class="bubble">${text}</div></div>`;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+  return d;
+}
+function addMsg(who, text, me, target) {
+  const m = { who, text, me, target: target || null, ts: Date.now() };
+  cfg.messages.push(m);
+  if (cfg.messages.length > 500) cfg.messages = cfg.messages.slice(-500);
+  window.office.saveConfig(cfg);
+  renderMsg(m);
+  if (!me) {
+    const emp = cfg.employees.find(e => e.name === who);
+    if (emp && emp.id !== selected) unread[emp.id] = (unread[emp.id] || 0) + 1;
+  }
+  renderSide();
+  return m;
+}
+function showTyping(emp) {
+  const d = document.createElement('div');
+  d.className = 'row';
+  d.innerHTML = avatarHtml(emp.name) +
+    `<div class="body"><div class="who">${esc(emp.name)} · 正在输入</div>
+     <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   $('msgs').appendChild(d);
   $('msgs').scrollTop = $('msgs').scrollHeight;
-  cfg.messages.push({ who, text, me }); window.office.saveConfig(cfg);
+  return d;
 }
+
+function parseMentions(text) {
+  const names = [...text.matchAll(/@([^\s@]+)/g)].map(m => m[1]);
+  const emps = visibleEmployees().filter(e => names.includes(e.name));
+  return [...new Map(emps.map(e => [e.id, e])).values()];
+}
+
 async function send() {
   const text = $('input').value.trim(); if (!text) return;
-  $('input').value = '';
-  addMsg('老大', text, true);
-  const emp = cfg.employees.find(e => e.id === selected);
-  addMsg(emp.name, '接单，处理中…', false);
-  const r = await window.office.dispatch(selected, text);
-  addMsg(emp.name, (r.ok ? '完成：' : '卡住：') + r.text, false);
+  $('input').value = ''; autoGrow(); syncSend();
+  let targets = parseMentions(text);
+  if (!targets.length && selected) {
+    const emp = cfg.employees.find(e => e.id === selected);
+    if (emp) targets = [emp];
+  }
+  addMsg('老大', text, true, targets[0] && targets[0].id);
+  if (!targets.length) {
+    addMsg('Muse', '老大，先点左侧员工点名，或输入 @ 选择派给谁。', false);
+    return;
+  }
+  for (const emp of targets) {           // 多 @ 依次派活，逐个回话
+    busy[emp.id] = true; renderSide();
+    const typing = showTyping(emp);
+    try {
+      const r = await window.office.dispatch(emp.id, text);
+      typing.remove();
+      addMsg(emp.name, (r.ok ? '完成：' : '卡住：') + r.text, false);
+    } catch (e) {
+      typing.remove();
+      addMsg(emp.name, '卡住：' + e.message, false);
+    } finally {
+      busy[emp.id] = false; renderSide();
+    }
+  }
 }
+function autoGrow() {
+  const el = $('input');
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+function syncSend() { $('send').disabled = !$('input').value.trim(); }
 $('send').onclick = send;
-$('input').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+$('search').addEventListener('input', renderSide);
 
+// @ 选择菜单：输入 @ 弹出员工列表，↑↓ 选择、Enter/点击确认、Esc 关闭
+let atState = null; // {start, items, index}
+function closeAt() { atState = null; $('atMenu').classList.remove('show'); }
+function openAt(start, kw) {
+  const items = visibleEmployees().filter(e => !kw || e.name.toLowerCase().includes(kw.toLowerCase()));
+  if (!items.length) return closeAt();
+  atState = { start, items, index: 0 };
+  renderAt();
+}
+function renderAt() {
+  const menu = $('atMenu');
+  menu.innerHTML = '';
+  atState.items.forEach((e, i) => {
+    const d = document.createElement('div');
+    d.className = 'atItem' + (i === atState.index ? ' on' : '');
+    d.innerHTML = avatarHtml(e.name) +
+      `<div><div>${esc(e.name)}</div><div class="sub">${e.configured ? esc(e.type) : '未接入（预留）'}</div></div>`;
+    d.onmousedown = ev => { ev.preventDefault(); pickAt(e); };
+    menu.appendChild(d);
+  });
+  menu.classList.add('show');
+}
+function pickAt(emp) {
+  const el = $('input');
+  const before = el.value.slice(0, atState.start);
+  const after = el.value.slice(el.selectionStart);
+  el.value = `${before}@${emp.name} ${after}`;
+  const pos = before.length + emp.name.length + 2;
+  el.focus(); el.setSelectionRange(pos, pos);
+  selected = emp.id; unread[emp.id] = 0;
+  closeAt(); autoGrow(); syncSend(); renderSide(); renderTarget();
+}
+$('input').addEventListener('input', () => {
+  autoGrow(); syncSend();
+  const el = $('input');
+  const upto = el.value.slice(0, el.selectionStart);
+  const m = upto.match(/@([^\s@]*)$/);
+  if (m) openAt(el.selectionStart - m[0].length, m[1]); else closeAt();
+});
+$('input').addEventListener('keydown', e => {
+  if (atState) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); atState.index = (atState.index + 1) % atState.items.length; renderAt(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); atState.index = (atState.index - 1 + atState.items.length) % atState.items.length; renderAt(); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickAt(atState.items[atState.index]); return; }
+    if (e.key === 'Escape') { closeAt(); return; }
+  }
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+// 深色模式：跟随系统为默认，手动切换后记住
+function applyTheme() {
+  const dark = cfg.theme === 'dark' ||
+    (cfg.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.body.classList.toggle('dark', dark);
+  $('btnTheme').textContent = dark ? '浅色' : '深色';
+}
+$('btnTheme').onclick = async () => {
+  cfg.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+  applyTheme(); await window.office.saveConfig(cfg);
+};
+
+// 检查更新 UI
+let toastTimer = null;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+function showUpdateBar(text, actionLabel, action) {
+  $('updateText').textContent = text;
+  const btn = $('updateAction');
+  btn.style.display = actionLabel ? '' : 'none';
+  btn.textContent = actionLabel || '';
+  btn.onclick = action || null;
+  $('updateBar').classList.add('show');
+}
+$('updateDismiss').onclick = () => $('updateBar').classList.remove('show');
+$('btnUpdate').onclick = async () => {
+  toast('正在检查更新…');
+  const r = await window.office.checkUpdate();
+  if (!r.ok) toast(r.text || '检查更新失败');
+};
+window.office.onUpdateEvent(ev => {
+  if (ev.type === 'available') {
+    showUpdateBar(`发现新版本 v${ev.version}（当前 v${ev.current}）`, '下载更新', async () => {
+      showUpdateBar('正在下载更新… 0%', '', null);
+      const r = await window.office.downloadUpdate();
+      if (!r.ok) { $('updateBar').classList.remove('show'); toast('下载失败：' + r.text); }
+    });
+  } else if (ev.type === 'progress') {
+    showUpdateBar(`正在下载更新… ${ev.percent}%`, '', null);
+  } else if (ev.type === 'downloaded') {
+    showUpdateBar(`新版本 v${ev.version} 已下载好`, '重启安装', () => window.office.installUpdate());
+  } else if (ev.type === 'not-available') {
+    if (ev.manual) toast(`已是最新版本 v${ev.current}`);
+  } else if (ev.type === 'error') {
+    if (ev.manual) toast('检查更新失败：' + ev.text);
+  }
+});
+
+// 添加员工 / MCP（逻辑不变）
 $('btnAdd').onclick = () => $('dlgAdd').showModal();
 $('addCancel').onclick = () => $('dlgAdd').close();
 $('addOk').onclick = async () => {
@@ -51,14 +281,15 @@ $('addOk').onclick = async () => {
   emp.configured = true;
   cfg.employees.push(emp);
   await window.office.saveConfig(cfg);
-  renderStaff(); $('dlgAdd').close();
+  selected = emp.id;
+  renderSide(); renderTarget(); $('dlgAdd').close();
   addMsg(emp.name, '授权成功，已上岗。', false);
 };
 
 function renderMcp() {
   $('mcpList').innerHTML = cfg.mcpServers.map(s =>
-    `<div class="mcpitem"><b>${s.name}</b> · ${s.enabled ? '已启用' : '未启用'}<br><span style="color:#8a938e">${s.command}</span></div>`).join('')
-    || '<div class="hint">暂无 MCP server</div>';
+    `<div class="mcpitem"><b>${esc(s.name)}</b> · ${s.enabled ? '已启用' : '未启用'}<br><span style="color:var(--sub)">${esc(s.command)}</span></div>`).join('')
+    || '<div class="hint2">暂无 MCP server</div>';
 }
 $('btnMcp').onclick = () => { renderMcp(); $('dlgMcp').showModal(); };
 $('mcpClose').onclick = () => $('dlgMcp').close();
@@ -77,14 +308,19 @@ $('mcpAdd').onclick = async () => {
 
 (async () => {
   cfg = await window.office.loadConfig();
-  renderStaff();
-  (cfg.messages || []).slice(-50).forEach(m => {
-    const d = document.createElement('div');
-    d.className = 'msg ' + (m.me ? 'me' : 'them');
-    d.innerHTML = (m.me ? '' : `<div class="who">${m.who}</div>`) + String(m.text).replace(/</g, '&lt;');
-    $('msgs').appendChild(d);
-  });
-  if (!cfg.messages || !cfg.messages.length) {
-    addMsg('Muse', '老大，桌面版就绪。点上方员工点名派活；我本体暂无公开桌面通道，预留位已留好，不假装连通。', false);
+  cfg.messages = cfg.messages || [];
+  if (!cfg.employees.find(e => e.id === selected)) {
+    const first = visibleEmployees()[0];
+    selected = first ? first.id : null;
   }
+  applyTheme();
+  appVersion = await window.office.appVersion().catch(() => '');
+  if (appVersion) $('verText').textContent = '管理工作台 v' + appVersion;
+  renderSide(); renderTarget();
+  cfg.messages.slice(-100).forEach(renderMsg);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+  if (!cfg.messages.length) {
+    addMsg('Muse', '老大，群聊版就绪。左侧点员工点名，或输入 @ 选择派活；我本体暂无公开桌面通道，预留位已留好，不假装连通。', false);
+  }
+  $('input').focus();
 })();

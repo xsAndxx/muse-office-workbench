@@ -17,7 +17,8 @@ const DEFAULTS = {
     { id: 'gitlab', name: '公司 GitLab', type: '代码仓库', status: '待命', quota: '未知', channel: 'api', baseUrl: 'https://git.deveapp.cn', configured: true }
   ],
   mcpServers: [],
-  messages: []
+  messages: [],
+  theme: 'auto' // auto 跟随系统 / light / dark
 };
 
 function readJson(file, fallback) {

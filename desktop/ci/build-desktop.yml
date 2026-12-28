@@ -2,7 +2,11 @@ name: Build desktop (Windows)
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['desktop/**', '.github/workflows/build-desktop.yml']
+    tags: ['v*']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -16,8 +20,19 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
-      - run: npm run dist
+      # 普通推送：只打包，安装包进 Actions artifact 下载
+      - name: Build installer (artifact)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: npm run dist
       - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: muse-office-desktop-win
           path: desktop/dist/*.exe
+      # 打 v* tag：打包并发布到 GitHub Release，旧版靠 electron-updater 自动更新
+      # 注意：tag 版本要和 desktop/package.json 的 version 一致（如 v0.2.0）
+      - name: Build and publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -3,17 +3,24 @@ const path = require('path');
 const store = require('./store');
 const agents = require('./agents');
 const mcp = require('./mcp');
+const updater = require('./updater');
+
+let mainWindow = null;
 
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 980, height: 760, minWidth: 720, minHeight: 560,
+  mainWindow = new BrowserWindow({
+    width: 1080, height: 780, minWidth: 760, minHeight: 560,
     title: '管理工作台',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
-  win.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow();
+  updater.init(() => mainWindow); // 启动后自动检查 GitHub Releases 更新
+});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 
@@ -55,3 +62,9 @@ ipcMain.handle('mcp:test', async (_e, cfg) => {
   try { return await mcp.testServer(cfg); }
   catch (err) { return { ok: false, text: err.message }; }
 });
+
+// 检查更新：手动检查 / 下载 / 重启安装；进度经 update:event 推给界面。
+ipcMain.handle('update:check', () => updater.check(true));
+ipcMain.handle('update:download', () => updater.download());
+ipcMain.handle('update:install', () => updater.install());
+ipcMain.handle('app:version', () => app.getVersion());

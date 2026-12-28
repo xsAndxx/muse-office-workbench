@@ -4,49 +4,141 @@
 <meta charset="UTF-8">
 <title>管理工作台</title>
 <style>
-  * { box-sizing: border-box; margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
-  body { background: #f6f3ec; color: #22302e; height: 100vh; display: flex; flex-direction: column; }
-  header { background: #063b3a; color: #f3e9d2; padding: 12px 18px; display: flex; align-items: center; gap: 14px; }
-  header h1 { font-size: 17px; letter-spacing: .05em; }
-  header .sp { flex: 1; }
-  header button { background: transparent; border: 1px solid #c9a96a; color: #f3e9d2; border-radius: 999px; padding: 5px 14px; cursor: pointer; }
-  #staff { display: flex; gap: 10px; padding: 12px 18px 4px; flex-wrap: wrap; }
-  .emp { background: #fff; border: 1px solid #e4dcc8; border-radius: 14px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
-  .emp.sel { border-color: #c9a96a; box-shadow: 0 2px 10px rgba(201,169,106,.35); }
-  .emp .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e9e6b; margin-right: 6px; }
-  .emp .sub { color: #8a938e; font-size: 11px; margin-top: 2px; }
-  #msgs { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 76%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-  .msg.me { align-self: flex-end; background: #0a4f4a; color: #fff; border-bottom-right-radius: 4px; }
-  .msg.them { align-self: flex-start; background: #fff; border: 1px solid #e4dcc8; border-bottom-left-radius: 4px; }
-  .msg .who { font-size: 11px; color: #b08d4f; margin-bottom: 3px; }
-  footer { display: flex; gap: 10px; padding: 12px 18px 18px; }
-  #input { flex: 1; border: 1px solid #ddd2b8; border-radius: 999px; padding: 12px 18px; font-size: 14px; outline: none; background: #fff; }
-  #send { background: linear-gradient(135deg, #d9bc7f, #c9a96a); border: 0; border-radius: 999px; padding: 0 26px; font-size: 14px; cursor: pointer; color: #3a2f14; font-weight: 600; }
-  dialog { border: 0; border-radius: 18px; padding: 22px; width: 460px; max-width: 92vw; }
-  dialog::backdrop { background: rgba(6,59,58,.45); }
-  dialog h2 { font-size: 16px; margin-bottom: 14px; color: #063b3a; }
-  dialog label { display: block; font-size: 12px; color: #8a938e; margin: 10px 0 4px; }
-  dialog input, dialog select { width: 100%; padding: 9px 12px; border: 1px solid #ddd2b8; border-radius: 10px; font-size: 14px; }
-  .row { display: flex; gap: 10px; margin-top: 16px; }
-  .row button { flex: 1; padding: 10px; border-radius: 999px; border: 1px solid #c9a96a; background: #fff; cursor: pointer; }
-  .row button.primary { background: #063b3a; color: #f3e9d2; border-color: #063b3a; }
-  .hint { font-size: 12px; color: #8a938e; margin-top: 8px; line-height: 1.6; }
-  .mcpitem { border: 1px solid #e4dcc8; border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+  /* QQ/微信群聊风格 + 主流 agent 客户端的侧栏信息密度；浅色清爽 / 深色模式 */
+  :root{
+    --bg:#f5f5f5; --panel:#fff; --side:#e9e9e9; --side-hover:#dedede; --side-sel:#c9c9c9;
+    --text:#1a1a1a; --sub:#8a8a8a; --line:#e0e0e0; --bubble-them:#fff; --bubble-me:#95ec69;
+    --accent:#07c160; --accent-text:#fff; --gold:#b08d4f; --badge:#fa5151; --chip:#eef6f0;
+    --shadow:0 2px 12px rgba(0,0,0,.08);
+  }
+  body.dark{
+    --bg:#191919; --panel:#232323; --side:#1f1f1f; --side-hover:#2b2b2b; --side-sel:#363636;
+    --text:#e8e8e8; --sub:#9a9a9a; --line:#333; --bubble-them:#2c2c2c; --bubble-me:#2f6b3a;
+    --accent:#07c160; --gold:#c9a96a; --chip:#243528; --shadow:0 2px 12px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+  body{background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden;font-size:14px}
+  button{font-family:inherit;cursor:pointer}
+
+  /* 左侧会话/员工列表（借鉴微信会话列表 + Codex/ChatGPT 侧栏分组） */
+  #side{width:272px;min-width:272px;background:var(--side);display:flex;flex-direction:column;border-right:1px solid var(--line)}
+  #sideHead{padding:14px 14px 10px;display:flex;align-items:center;gap:10px}
+  #sideHead .me{width:38px;height:38px;border-radius:8px;background:linear-gradient(135deg,#0a4f4a,#063b3a);color:#f3e9d2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+  #sideHead b{font-size:15px}
+  #sideHead .ver{color:var(--sub);font-size:11px;margin-top:1px}
+  #search{margin:0 12px 10px;padding:7px 12px;border:0;border-radius:6px;background:var(--panel);color:var(--text);outline:none;font-size:13px}
+  .sideLabel{padding:6px 14px 4px;color:var(--sub);font-size:11px;letter-spacing:.08em}
+  #convList{flex:1;overflow-y:auto}
+  .conv{display:flex;gap:10px;padding:10px 14px;cursor:pointer;align-items:center;position:relative}
+  .conv:hover{background:var(--side-hover)} .conv.sel{background:var(--side-sel)}
+  .ava{width:42px;height:42px;min-width:42px;border-radius:8px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;position:relative}
+  .ava .dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;border:2px solid var(--side);background:#2e9e6b}
+  .ava .dot.busy{background:#f5a623}.ava .dot.off{background:#bdbdbd}
+  .conv .mid{flex:1;min-width:0}
+  .conv .nm{font-size:14px;display:flex;gap:6px;align-items:center}
+  .conv .tag{font-size:10px;color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:0 4px;line-height:16px}
+  .conv .preview{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .conv .tm{color:var(--sub);font-size:11px;align-self:flex-start;padding-top:2px}
+  .badge{position:absolute;left:44px;top:6px;background:var(--badge);color:#fff;font-size:10px;min-width:17px;height:17px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  #sideFoot{padding:10px 12px;display:flex;gap:8px;border-top:1px solid var(--line)}
+  #sideFoot button{flex:1;padding:7px 0;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;font-size:12px}
+
+  /* 右侧群聊 */
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #topbar{height:56px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 16px}
+  #topbar h1{font-size:16px;font-weight:600}
+  #topbar .members{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #topbar .sp{flex:1}
+  .tbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 14px;font-size:12px}
+  .tbtn:hover{border-color:var(--accent);color:var(--accent)}
+  #updateBar{display:none;align-items:center;gap:10px;padding:8px 16px;background:var(--chip);border-bottom:1px solid var(--line);font-size:13px}
+  #updateBar.show{display:flex}
+  #updateBar button{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:5px 16px;font-size:12px}
+  #updateBar .ghost{background:transparent;color:var(--sub)}
+  #msgs{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:16px}
+  .timesep{align-self:center;color:var(--sub);font-size:11px;background:rgba(128,128,128,.14);padding:2px 10px;border-radius:999px}
+  .row{display:flex;gap:10px;max-width:78%}
+  .row.me{align-self:flex-end;flex-direction:row-reverse}
+  .row .ava{width:38px;height:38px;min-width:38px;font-size:14px}
+  .row .body{min-width:0}
+  .row .who{font-size:11px;color:var(--sub);margin-bottom:3px}
+  .row.me .who{text-align:right}
+  .bubble{background:var(--bubble-them);border-radius:6px;padding:9px 13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow);position:relative}
+  .row.me .bubble{background:var(--bubble-me)}
+  .bubble .at{color:#576b95;font-weight:600}
+  body.dark .bubble .at{color:#7d9bdb}
+  .typing{display:inline-flex;gap:4px;padding:4px 2px}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--sub);animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  /* 底部输入（借鉴微信工具条 + agent 客户端大输入框） */
+  #composer{background:var(--panel);border-top:1px solid var(--line);padding:10px 16px 12px;position:relative}
+  #targetChip{display:none;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:6px}
+  #targetChip.show{display:flex}
+  #targetChip b{color:var(--accent)}
+  #targetChip button{border:0;background:transparent;color:var(--sub);font-size:14px;line-height:1}
+  #input{width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--text);font-size:14px;line-height:1.6;max-height:140px;min-height:44px;font-family:inherit}
+  #composerFoot{display:flex;align-items:center;gap:10px}
+  #composerFoot .hint{color:var(--sub);font-size:11px;flex:1}
+  #send{border:0;background:var(--accent);color:var(--accent-text);border-radius:6px;padding:8px 30px;font-size:14px}
+  #send:disabled{opacity:.4;cursor:default}
+  #atMenu{display:none;position:absolute;left:16px;bottom:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);min-width:220px;overflow:hidden;z-index:5}
+  #atMenu.show{display:block}
+  .atItem{display:flex;gap:9px;align-items:center;padding:8px 12px;cursor:pointer;font-size:13px}
+  .atItem.on,.atItem:hover{background:var(--side-hover)}
+  .atItem .ava{width:28px;height:28px;min-width:28px;font-size:12px;border-radius:6px}
+  .atItem .sub{color:var(--sub);font-size:11px}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:rgba(20,20,20,.88);color:#fff;padding:9px 20px;border-radius:8px;font-size:13px;display:none;z-index:50;max-width:80vw;text-align:center}
+
+  dialog{border:0;border-radius:14px;padding:22px;width:460px;max-width:92vw;background:var(--panel);color:var(--text)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog h2{font-size:16px;margin-bottom:12px}
+  dialog label{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+  dialog input,dialog select{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:var(--panel);color:var(--text)}
+  .drow{display:flex;gap:10px;margin-top:16px}
+  .drow button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+  .drow button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .hint2{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.6}
+  .mcpitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13px}
 </style>
 </head>
 <body>
-<header>
-  <h1>管理工作台</h1><div class="sp"></div>
-  <button id="btnAdd">＋ 添加员工</button>
-  <button id="btnMcp">MCP 设置</button>
-</header>
-<div id="staff"></div>
-<div id="msgs"></div>
-<footer>
-  <input id="input" placeholder="派活：点上方员工点名，或直接说…">
-  <button id="send">派活</button>
-</footer>
+<aside id="side">
+  <div id="sideHead"><div class="me">老</div><div><b>老大</b><div class="ver" id="verText">管理工作台</div></div></div>
+  <input id="search" placeholder="搜索员工">
+  <div class="sideLabel">群聊</div>
+  <div id="groupConv"></div>
+  <div class="sideLabel">员工（点选派活对象）</div>
+  <div id="convList"></div>
+  <div id="sideFoot">
+    <button id="btnAdd">＋ 添加员工</button>
+    <button id="btnMcp">MCP 设置</button>
+  </div>
+</aside>
+
+<section id="main">
+  <div id="topbar">
+    <h1 id="groupName">工作台群</h1>
+    <span class="members" id="memberLine"></span>
+    <div class="sp"></div>
+    <button class="tbtn" id="btnTheme">深色</button>
+    <button class="tbtn" id="btnUpdate">检查更新</button>
+  </div>
+  <div id="updateBar"><span id="updateText"></span><button id="updateAction">下载更新</button><button class="ghost" id="updateDismiss">稍后</button></div>
+  <div id="msgs"></div>
+  <div id="composer">
+    <div id="atMenu"></div>
+    <div id="targetChip">派给 <b id="targetName"></b><button id="targetClear" title="取消点名">×</button></div>
+    <textarea id="input" rows="2" placeholder="发消息派活，输入 @ 点名员工…"></textarea>
+    <div id="composerFoot">
+      <span class="hint">Enter 发送 · Shift+Enter 换行 · @ 点名（可多选，依次派活）</span>
+      <button id="send" disabled>发送</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast"></div>
 
 <dialog id="dlgAdd">
   <h2>添加员工</h2>
@@ -66,8 +158,8 @@
   </select>
   <label>本地命令 / API 地址</label><input id="fTarget" placeholder="codex 或 https://git.deveapp.cn">
   <label>令牌（API 通道时填，走系统安全存储）</label><input id="fSecret" type="password" autocomplete="off">
-  <div class="hint" id="addHint">授权核验成功后才上岗进群；没通过不显示。</div>
-  <div class="row"><button id="addCancel">取消</button><button id="addOk" class="primary">核验并上岗</button></div>
+  <div class="hint2" id="addHint">授权核验成功后才上岗进群；没通过不显示。</div>
+  <div class="drow"><button id="addCancel">取消</button><button id="addOk" class="primary">核验并上岗</button></div>
 </dialog>
 
 <dialog id="dlgMcp">
@@ -75,8 +167,8 @@
   <div id="mcpList"></div>
   <label>名称</label><input id="mName" placeholder="如 github">
   <label>启动命令</label><input id="mCmd" placeholder="npx -y @modelcontextprotocol/server-github">
-  <div class="hint" id="mcpHint">添加后点测试：真实启动 server 并列出工具，成功才启用。</div>
-  <div class="row"><button id="mcpClose">关闭</button><button id="mcpAdd" class="primary">添加并测试</button></div>
+  <div class="hint2" id="mcpHint">添加后点测试：真实启动 server 并列出工具，成功才启用。</div>
+  <div class="drow"><button id="mcpClose">关闭</button><button id="mcpAdd" class="primary">添加并测试</button></div>
 </dialog>
 
 <script src="renderer.js"></script>
