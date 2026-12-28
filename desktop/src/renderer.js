@@ -7,15 +7,35 @@ let appVersion = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// 头像：首字母 + 按名字取色（不用品牌 Logo）
-const COLORS = ['#0a7d6c', '#3b6ea5', '#7a5ea8', '#b0623a', '#4a7d3a', '#a53b5e', '#3a8fa5', '#8a6d2f'];
-function colorOf(name) {
-  let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
+// 头像：员工拟人形象图（与工作台空间同一套 AI娘资产，头部裁切）；无对应形象时用精致渐变兜底，不用品牌 Logo
+const AVATARS = {
+  'muse': 'muse', 'codex': 'codex', 'antigravity': 'antigravity', 'gmail': 'gmail',
+  'github': 'github', '公司 gitlab': 'companygit', 'gitlab': 'companygit', '老大': 'boss',
+  'chatgpt': 'chatgpt', 'gemini': 'gemini', 'deepseek': 'deepseek', '豆包': 'doubao'
+};
+const TYPE_AVATARS = {
+  '邮箱': 'gmail', '代码仓库': 'github', '服务器': 'server', '提醒/待办': 'reminder',
+  '设计/图片': 'design', '文档/表格': 'sheet', '浏览器调研': 'research'
+};
+const GENERICS = ['generic1', 'generic2', 'generic3', 'secretary', 'writer', 'present', 'translate', 'account', 'archive', 'liaison'];
+const GRADS = ['linear-gradient(135deg,#0e8a72,#0a5c50)', 'linear-gradient(135deg,#3b6ea5,#274b73)',
+  'linear-gradient(135deg,#8a6db8,#5e4390)', 'linear-gradient(135deg,#c98a4b,#9a5f2c)'];
+function hashOf(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function avatarFile(name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (AVATARS[key]) return AVATARS[key];
+  const emp = cfg && cfg.employees.find(e => e.name === name);
+  if (emp && TYPE_AVATARS[emp.type]) return TYPE_AVATARS[emp.type];
+  return GENERICS[hashOf(key) % GENERICS.length];
 }
 function avatarHtml(name, dotClass) {
-  const ch = esc(String(name || '?').trim().slice(0, 1).toUpperCase());
-  return `<div class="ava" style="background:${colorOf(name)}">${ch}${dotClass ? `<span class="dot ${dotClass}"></span>` : ''}</div>`;
+  const dot = dotClass ? `<span class="dot ${dotClass}"></span>` : '';
+  if (name === '群') {  // 群头像：前四名员工形象拼贴
+    const files = (cfg ? visibleEmployees().slice(0, 4).map(e => avatarFile(e.name)) : []);
+    while (files.length < 4) files.push(GENERICS[files.length]);
+    return `<div class="ava collage">${files.map(f => `<img src="${window.AVATAR_DATA[f]}" alt="">`).join('')}${dot}</div>`;
+  }
+  return `<div class="ava" style="background:${GRADS[hashOf(name) % GRADS.length]}"><img src="${window.AVATAR_DATA[avatarFile(name)]}" alt="${esc(name)}" onerror="this.remove()">${dot}</div>`;
 }
 function fmtTime(ts) {
   if (!ts) return '';
@@ -89,7 +109,7 @@ function renderMsg(m) {
   d.className = 'row' + (m.me ? ' me' : '');
   const text = esc(m.text).replace(/@([^\s@]+)/g, '<span class="at">@$1</span>');
   d.innerHTML = avatarHtml(m.me ? '老大' : m.who) +
-    `<div class="body"><div class="who">${esc(m.me ? '老大' : m.who)}${m.ts ? ' · ' + fmtTime(m.ts) : ''}</div>
+    `<div class="body"><div class="who"><b>${esc(m.me ? '老大' : m.who)}</b>${m.ts ? ' · ' + fmtTime(m.ts) : ''}</div>
      <div class="bubble">${text}</div></div>`;
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
@@ -112,7 +132,7 @@ function showTyping(emp) {
   const d = document.createElement('div');
   d.className = 'row';
   d.innerHTML = avatarHtml(emp.name) +
-    `<div class="body"><div class="who">${esc(emp.name)} · 正在输入</div>
+    `<div class="body"><div class="who"><b>${esc(emp.name)}</b> · 正在输入</div>
      <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   $('msgs').appendChild(d);
   $('msgs').scrollTop = $('msgs').scrollHeight;
@@ -220,6 +240,8 @@ function applyTheme() {
 }
 $('btnTheme').onclick = async () => {
   cfg.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+  const bossImg = document.querySelector('#sideHead .me img');
+  if (bossImg) bossImg.src = window.AVATAR_DATA.boss;
   applyTheme(); await window.office.saveConfig(cfg);
 };
 
@@ -313,10 +335,17 @@ $('mcpAdd').onclick = async () => {
     const first = visibleEmployees()[0];
     selected = first ? first.id : null;
   }
+  const bossImg = document.querySelector('#sideHead .me img');
+  if (bossImg) bossImg.src = window.AVATAR_DATA.boss;
   applyTheme();
   appVersion = await window.office.appVersion().catch(() => '');
   if (appVersion) $('verText').textContent = '管理工作台 v' + appVersion;
   renderSide(); renderTarget();
+  const welcome = document.createElement('div');
+  welcome.className = 'welcome';
+  welcome.innerHTML = '<div class="wtitle">管理工作台 · <em>派活群</em></div>' +
+    '<p>老大一句话派活，Muse 调度，员工在群里回话汇报。<br>点左侧员工点名，或输入 @ 选择派给谁。</p><div class="wline"></div>';
+  $('msgs').appendChild(welcome);
   cfg.messages.slice(-100).forEach(renderMsg);
   $('msgs').scrollTop = $('msgs').scrollHeight;
   if (!cfg.messages.length) {
