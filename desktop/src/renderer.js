@@ -88,6 +88,28 @@ function renderSide() {
     };
     $('convList').appendChild(d);
   });
+  renderMembers(emps);
+  const sel = cfg.employees.find(e => e.id === selected);
+  $('modelPickName').textContent = sel ? '@' + sel.name : '未点名';
+}
+function renderMembers(emps) {
+  $('memberCount').textContent = `群成员 ${emps.length + 1}`;
+  const rows = [{ name: '老大', role: '群主', sub: '派活', cls: '' },
+    ...emps.map(e => ({
+      name: e.name, id: e.id,
+      role: e.id === 'muse' ? '调度' : e.configured ? '员工' : '未接入',
+      sub: busy[e.id] ? '处理中…' : e.configured ? e.type : '预留位',
+      cls: e.id === 'muse' ? 'green' : ''
+    }))];
+  $('memberList').innerHTML = '';
+  rows.forEach(m => {
+    const d = document.createElement('div');
+    d.className = 'member';
+    d.innerHTML = avatarHtml(m.name) +
+      `<div class="mn">${esc(m.name)}<div class="ms">${esc(m.sub)}</div></div><span class="roleTag ${m.cls}">${m.role}</span>`;
+    if (m.id) d.onclick = () => { selected = m.id; unread[m.id] = 0; renderSide(); renderTarget(); $('input').focus(); };
+    $('memberList').appendChild(d);
+  });
 }
 
 function renderTarget() {
@@ -240,8 +262,7 @@ function applyTheme() {
 }
 $('btnTheme').onclick = async () => {
   cfg.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
-  const bossImg = document.querySelector('#sideHead .me img');
-  if (bossImg) bossImg.src = window.AVATAR_DATA.boss;
+  document.querySelectorAll('#sideHead .me img, #rail .me img').forEach(i => { i.src = window.AVATAR_DATA.boss; });
   applyTheme(); await window.office.saveConfig(cfg);
 };
 
@@ -328,6 +349,56 @@ $('mcpAdd').onclick = async () => {
   $('mcpHint').textContent = `已启用，工具：${r.tools.join(', ') || '无'}`;
 };
 
+
+// 三栏导航 / 成员栏 / 悬浮输入工具条
+$('btnMembers').onclick = () => $('memberPanel').classList.toggle('open');
+$('railAdd').onclick = () => $('dlgAdd').showModal();
+$('btnPlus').onclick = () => $('dlgAdd').showModal();
+$('railMcp').onclick = () => { renderMcp(); $('dlgMcp').showModal(); };
+$('railChat').onclick = () => $('input').focus();
+$('railTheme').onclick = () => $('btnTheme').click();
+$('railUpdate').onclick = () => $('btnUpdate').click();
+$('modelPick').onclick = () => {
+  const el = $('input');
+  el.focus();
+  if (!/@[^\s@]*$/.test(el.value)) { el.value += (el.value && !el.value.endsWith(' ') ? ' ' : '') + '@'; }
+  el.dispatchEvent(new Event('input'));
+};
+// 添加员工：插件市场式预置卡片
+const PRESETS = [
+  ['Codex', 'AI 编程工具', 'local-cli', 'codex', '本地 CLI 派活写代码'],
+  ['Antigravity', 'AI 编程工具', 'local-cli', 'antigravity', '创意 / 设计 / 文案'],
+  ['Gmail', '邮箱', 'mcp', '', '邮箱收发（MCP 接入）'],
+  ['GitHub', '代码仓库', 'mcp', '', '仓库 / 提交 / PR（MCP）'],
+  ['公司 GitLab', '代码仓库', 'api', 'https://git.deveapp.cn', '公司仓库 API + 令牌'],
+  ['Muse', 'AI 聊天', 'muse', '', '调度中枢（通道预留）']
+];
+$('presetGrid').innerHTML = PRESETS.map((p, i) =>
+  `<button class="preset" data-i="${i}">${avatarHtml(p[0])}<span><b>${p[0]}</b><span>${p[4]}</span></span><span class="plus">＋</span></button>`).join('');
+$('presetGrid').querySelectorAll('.preset').forEach(btn => {
+  btn.onclick = () => {
+    const p = PRESETS[Number(btn.dataset.i)];
+    $('fType').value = p[1]; $('fName').value = p[0];
+    $('fChannel').value = p[2]; $('fTarget').value = p[3];
+    $('addHint').textContent = '已填入 ' + p[0] + '，核验成功后上岗。';
+  };
+});
+const MCP_PRESETS = [
+  ['github', 'npx -y @modelcontextprotocol/server-github', 'GitHub 仓库工具'],
+  ['filesystem', 'npx -y @modelcontextprotocol/server-filesystem', '本地文件读写'],
+  ['memory', 'npx -y @modelcontextprotocol/server-memory', '知识图谱记忆'],
+  ['fetch', 'npx -y @modelcontextprotocol/server-fetch', '网页抓取']
+];
+$('mcpPresetGrid').innerHTML = MCP_PRESETS.map((p, i) =>
+  `<button class="preset" data-i="${i}"><span><b>${p[0]}</b><span>${p[2]}</span></span><span class="plus">＋</span></button>`).join('');
+$('mcpPresetGrid').querySelectorAll('.preset').forEach(btn => {
+  btn.onclick = () => {
+    const p = MCP_PRESETS[Number(btn.dataset.i)];
+    $('mName').value = p[0]; $('mCmd').value = p[1];
+    $('mcpHint').textContent = '已填入 ' + p[0] + '，点「添加并测试」真实启动验证。';
+  };
+});
+
 (async () => {
   cfg = await window.office.loadConfig();
   cfg.messages = cfg.messages || [];
@@ -335,16 +406,15 @@ $('mcpAdd').onclick = async () => {
     const first = visibleEmployees()[0];
     selected = first ? first.id : null;
   }
-  const bossImg = document.querySelector('#sideHead .me img');
-  if (bossImg) bossImg.src = window.AVATAR_DATA.boss;
+  document.querySelectorAll('#sideHead .me img, #rail .me img').forEach(i => { i.src = window.AVATAR_DATA.boss; });
   applyTheme();
   appVersion = await window.office.appVersion().catch(() => '');
   if (appVersion) $('verText').textContent = '管理工作台 v' + appVersion;
   renderSide(); renderTarget();
   const welcome = document.createElement('div');
   welcome.className = 'welcome';
-  welcome.innerHTML = '<div class="wtitle">管理工作台 · <em>派活群</em></div>' +
-    '<p>老大一句话派活，Muse 调度，员工在群里回话汇报。<br>点左侧员工点名，或输入 @ 选择派给谁。</p><div class="wline"></div>';
+  welcome.innerHTML = '<div class="wtitle">老大，今天<em>派什么活</em>？</div>' +
+    '<p>一句话派活，Muse 调度，员工在群里回话汇报。<br>点左侧员工点名，或输入 @ 选择派给谁。</p><div class="wline"></div>';
   $('msgs').appendChild(welcome);
   cfg.messages.slice(-100).forEach(renderMsg);
   $('msgs').scrollTop = $('msgs').scrollHeight;

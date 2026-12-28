@@ -146,9 +146,74 @@
   .drow button.primary{background:linear-gradient(135deg,#0e8a72,#0a5c50);color:#fff;border:0}
   .hint2{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.65}
   .mcpitem{border:1px solid var(--line);border-radius:13px;padding:11px 14px;margin-top:9px;font-size:13px}
+
+  /* ===== v0.4 设计语言重构：Codex/Antigravity 极简 + 微信/QQ 三栏 ===== */
+  :root{--bg:#e9edf1;--side:linear-gradient(180deg,#f4f6f8,#eef1f4);--rail:#e3e8ec;--panel:rgba(255,255,255,.86)}
+  body.dark{--bg:#0e1214;--side:linear-gradient(180deg,#161b1d,#121617);--rail:#101415;--panel:rgba(26,32,34,.88)}
+  #rail{width:62px;min-width:62px;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:16px 0 14px;gap:8px;border-right:1px solid var(--line)}
+  #rail .me{width:40px;height:40px;border-radius:50%;overflow:hidden;box-shadow:var(--ring);margin-bottom:14px;cursor:pointer}
+  #rail .me img{width:100%;height:100%;object-fit:cover;display:block}
+  .railBtn{width:42px;height:42px;border:0;border-radius:13px;background:transparent;color:var(--sub);display:flex;align-items:center;justify-content:center;position:relative}
+  .railBtn:hover{background:rgba(128,140,135,.16);color:var(--text)}
+  .railBtn.on{background:var(--panel-solid);color:var(--accent);box-shadow:var(--shadow)}
+  .railBtn .rbadge{position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--badge);border:2px solid var(--rail)}
+  #rail .sp{flex:1}
+  #side{width:282px;min-width:282px}
+  #main{margin:10px 10px 10px 0;border-radius:20px;overflow:hidden;background:
+    radial-gradient(800px 380px at 85% -10%,rgba(14,138,114,.07),transparent 60%),var(--panel-solid);
+    box-shadow:0 18px 50px -24px rgba(20,35,40,.35);border:1px solid var(--line)}
+  #content{flex:1;display:flex;min-height:0}
+  #chatCol{flex:1;display:flex;flex-direction:column;min-width:0}
+  #memberPanel{width:0;overflow:hidden;transition:width .28s ease;border-left:1px solid transparent;background:var(--panel)}
+  #memberPanel.open{width:236px;min-width:236px;border-left-color:var(--line)}
+  #memberPanel .inner{width:236px;padding:18px 16px;overflow-y:auto;height:100%}
+  .announce{background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12px;line-height:1.75;color:var(--sub)}
+  .announce b{color:var(--text);display:block;font-size:12.5px;margin-bottom:3px}
+  .mpLabel{font-size:11px;letter-spacing:.12em;color:var(--sub);font-weight:700;margin:18px 2px 8px}
+  .member{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:12px;cursor:pointer;transition:background .15s}
+  .member:hover{background:var(--side-hover)}
+  .member .ava{width:34px;height:34px;min-width:34px}
+  .member .mn{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .member .ms{font-size:11px;color:var(--sub);font-weight:400}
+  .roleTag{font-size:10px;padding:1px 7px;border-radius:99px;background:rgba(201,169,106,.18);color:var(--gold);font-weight:700;white-space:nowrap}
+  .roleTag.green{background:rgba(10,107,92,.12);color:var(--accent)}
+  .welcome{padding-top:56px}
+  .welcome .wtitle{font-family:var(--sans);font-size:30px;font-weight:650;letter-spacing:.01em}
+  .welcome .wtitle em{color:var(--accent)}
+  .welcome p{font-size:13.5px}
+  #msgs{padding:26px 34px 14px}
+  .row{max-width:72%}
+  #composer{margin:6px auto 22px;width:min(880px,calc(100% - 56px));border-radius:26px;padding:16px 20px 12px}
+  #composerBar{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .toolBtn{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--sub);font-size:19px;display:flex;align-items:center;justify-content:center}
+  .toolBtn:hover{background:rgba(128,140,135,.15);color:var(--text)}
+  .modelPick{font-size:12.5px;color:var(--sub);background:rgba(128,140,135,.12);border:0;border-radius:99px;padding:6px 13px;font-weight:600}
+  .modelPick b{color:var(--accent)}
+  #send{width:38px;height:38px;border-radius:50%;padding:0;font-size:17px;letter-spacing:0;display:flex;align-items:center;justify-content:center}
+  #composerFoot{display:none}
+  .presetGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+  .preset{display:flex;gap:11px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:11px 13px;color:var(--text)}
+  .preset:hover{border-color:rgba(10,107,92,.4);transform:translateY(-1px);box-shadow:var(--shadow)}
+  .preset .ava{width:38px;height:38px;min-width:38px}
+  .preset b{font-size:13.5px;display:block}
+  .preset span{font-size:11px;color:var(--sub);line-height:1.45;display:block;margin-top:1px}
+  .preset .plus{margin-left:auto;color:var(--sub);font-size:18px;font-weight:300}
+  dialog{width:560px}
+  .tbtn{white-space:nowrap;flex:none}
+  :root{--panel-solid:#fbfcfd}
+  body.dark{--panel-solid:#171d1e}
 </style>
 </head>
 <body>
+<nav id="rail">
+  <div class="me" title="老大"><img alt="老大"></div>
+  <button class="railBtn on" id="railChat" title="工作台群"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.7 1.4 5.1 3.7 6.7L5 22l4-2c.9.3 1.9.4 3 .4 5.5 0 10-3.9 10-8.7S17.5 3 12 3Z"/></svg></button>
+  <button class="railBtn" id="railAdd" title="添加员工"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M18.5 5v6M15.5 8h6"/></svg></button>
+  <button class="railBtn" id="railMcp" title="MCP 插件"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></button>
+  <div class="sp"></div>
+  <button class="railBtn" id="railTheme" title="深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg></button>
+  <button class="railBtn" id="railUpdate" title="检查更新"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg></button>
+</nav>
 <aside id="side">
   <div id="sideHead"><div class="me"><img alt="老大"></div><div><b>老大</b><div class="ver" id="verText">管理工作台</div></div></div>
   <div id="searchWrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="search" placeholder="搜索员工"></div>
@@ -162,13 +227,13 @@
   </div>
 </aside>
 
-<section id="main">
+<section id="main"><div id="content"><div id="chatCol">
   <div id="topbar">
     <h1 id="groupName">工作台群</h1>
     <span class="members" id="memberLine"></span>
     <div class="sp"></div>
     <button class="tbtn" id="btnTheme">深色</button>
-    <button class="tbtn" id="btnUpdate">检查更新</button>
+    <button class="tbtn" id="btnMembers">群成员</button><button class="tbtn" id="btnUpdate">检查更新</button>
   </div>
   <div id="updateBar"><span id="updateText"></span><button id="updateAction">下载更新</button><button class="ghost" id="updateDismiss">稍后</button></div>
   <div id="msgs"></div>
@@ -176,17 +241,29 @@
     <div id="atMenu"></div>
     <div id="targetChip">派给 <b id="targetName"></b><button id="targetClear" title="取消点名">×</button></div>
     <textarea id="input" rows="2" placeholder="发消息派活，输入 @ 点名员工…"></textarea>
-    <div id="composerFoot">
-      <span class="hint">Enter 发送 · Shift+Enter 换行 · @ 点名（可多选，依次派活）</span>
-      <button id="send" disabled>发送</button>
+    <div id="composerBar">
+      <button class="toolBtn" id="btnPlus" title="添加员工">＋</button>
+      <button class="modelPick" id="modelPick" title="当前派活对象">派给 <b id="modelPickName">—</b> ⌄</button>
+      <span style="flex:1"></span>
+      <span class="hint" style="color:var(--sub);font-size:11px">Enter 发送 · @ 点名</span>
+      <button id="send" disabled title="发送">↑</button>
     </div>
   </div>
+</div>
+<aside id="memberPanel"><div class="inner">
+  <div class="announce"><b>群公告</b>老大一句话派活，Muse 调度，员工在群里回话汇报。只显示已授权上岗的员工。</div>
+  <div class="mpLabel" id="memberCount">群成员</div>
+  <div id="memberList"></div>
+</div></aside>
+</div>
 </section>
 
 <div id="toast"></div>
 
 <dialog id="dlgAdd">
   <h2>添加员工</h2>
+  <div class="presetGrid" id="presetGrid"></div>
+  <div class="hint2">点卡片快速填入类型与通道，授权核验成功后才上岗进群。</div>
   <label>类型</label>
   <select id="fType">
     <option>AI 编程工具</option><option>AI 聊天</option><option>邮箱</option>
@@ -208,7 +285,8 @@
 </dialog>
 
 <dialog id="dlgMcp">
-  <h2>MCP 设置</h2>
+  <h2>MCP 插件</h2>
+  <div class="presetGrid" id="mcpPresetGrid"></div>
   <div id="mcpList"></div>
   <label>名称</label><input id="mName" placeholder="如 github">
   <label>启动命令</label><input id="mCmd" placeholder="npx -y @modelcontextprotocol/server-github">
