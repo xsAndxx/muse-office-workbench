@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>管理工作台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  body { background: #f6f3ec; color: #22302e; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #063b3a; color: #f3e9d2; padding: 12px 18px; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 17px; letter-spacing: .05em; }
+  header .sp { flex: 1; }
+  header button { background: transparent; border: 1px solid #c9a96a; color: #f3e9d2; border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+  #staff { display: flex; gap: 10px; padding: 12px 18px 4px; flex-wrap: wrap; }
+  .emp { background: #fff; border: 1px solid #e4dcc8; border-radius: 14px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+  .emp.sel { border-color: #c9a96a; box-shadow: 0 2px 10px rgba(201,169,106,.35); }
+  .emp .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e9e6b; margin-right: 6px; }
+  .emp .sub { color: #8a938e; font-size: 11px; margin-top: 2px; }
+  #msgs { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 76%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .msg.me { align-self: flex-end; background: #0a4f4a; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.them { align-self: flex-start; background: #fff; border: 1px solid #e4dcc8; border-bottom-left-radius: 4px; }
+  .msg .who { font-size: 11px; color: #b08d4f; margin-bottom: 3px; }
+  footer { display: flex; gap: 10px; padding: 12px 18px 18px; }
+  #input { flex: 1; border: 1px solid #ddd2b8; border-radius: 999px; padding: 12px 18px; font-size: 14px; outline: none; background: #fff; }
+  #send { background: linear-gradient(135deg, #d9bc7f, #c9a96a); border: 0; border-radius: 999px; padding: 0 26px; font-size: 14px; cursor: pointer; color: #3a2f14; font-weight: 600; }
+  dialog { border: 0; border-radius: 18px; padding: 22px; width: 460px; max-width: 92vw; }
+  dialog::backdrop { background: rgba(6,59,58,.45); }
+  dialog h2 { font-size: 16px; margin-bottom: 14px; color: #063b3a; }
+  dialog label { display: block; font-size: 12px; color: #8a938e; margin: 10px 0 4px; }
+  dialog input, dialog select { width: 100%; padding: 9px 12px; border: 1px solid #ddd2b8; border-radius: 10px; font-size: 14px; }
+  .row { display: flex; gap: 10px; margin-top: 16px; }
+  .row button { flex: 1; padding: 10px; border-radius: 999px; border: 1px solid #c9a96a; background: #fff; cursor: pointer; }
+  .row button.primary { background: #063b3a; color: #f3e9d2; border-color: #063b3a; }
+  .hint { font-size: 12px; color: #8a938e; margin-top: 8px; line-height: 1.6; }
+  .mcpitem { border: 1px solid #e4dcc8; border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>管理工作台</h1><div class="sp"></div>
+  <button id="btnAdd">＋ 添加员工</button>
+  <button id="btnMcp">MCP 设置</button>
+</header>
+<div id="staff"></div>
+<div id="msgs"></div>
+<footer>
+  <input id="input" placeholder="派活：点上方员工点名，或直接说…">
+  <button id="send">派活</button>
+</footer>
+
+<dialog id="dlgAdd">
+  <h2>添加员工</h2>
+  <label>类型</label>
+  <select id="fType">
+    <option>AI 编程工具</option><option>AI 聊天</option><option>邮箱</option>
+    <option>代码仓库</option><option>服务器</option><option>提醒/待办</option>
+    <option>设计/图片</option><option>文档/表格</option><option>浏览器调研</option><option>自定义</option>
+  </select>
+  <label>名称</label><input id="fName" placeholder="如 Codex / 公司 GitLab">
+  <label>接入通道</label>
+  <select id="fChannel">
+    <option value="local-cli">本地 CLI 命令</option>
+    <option value="api">HTTP API + 令牌</option>
+    <option value="mcp">MCP server</option>
+    <option value="muse">Muse（预留，暂无公开通道）</option>
+  </select>
+  <label>本地命令 / API 地址</label><input id="fTarget" placeholder="codex 或 https://git.deveapp.cn">
+  <label>令牌（API 通道时填，走系统安全存储）</label><input id="fSecret" type="password" autocomplete="off">
+  <div class="hint" id="addHint">授权核验成功后才上岗进群；没通过不显示。</div>
+  <div class="row"><button id="addCancel">取消</button><button id="addOk" class="primary">核验并上岗</button></div>
+</dialog>
+
+<dialog id="dlgMcp">
+  <h2>MCP 设置</h2>
+  <div id="mcpList"></div>
+  <label>名称</label><input id="mName" placeholder="如 github">
+  <label>启动命令</label><input id="mCmd" placeholder="npx -y @modelcontextprotocol/server-github">
+  <div class="hint" id="mcpHint">添加后点测试：真实启动 server 并列出工具，成功才启用。</div>
+  <div class="row"><button id="mcpClose">关闭</button><button id="mcpAdd" class="primary">添加并测试</button></div>
+</dialog>
+
+<script src="renderer.js"></script>
+</body>
+</html>
